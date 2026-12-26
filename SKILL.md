@@ -35,6 +35,15 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 - **References:** Cmd-click (Ctrl-click on Windows) the finished picture on the page. A small copy must show in the prompt box before you fill in the prompt.
 - **Click by handle (`ref_...`), never by screen position.** Handles change after clearing, attaching or resizing, so find them again right before each click.
 
+### A reference from the user's computer
+For a picture that is not in the Flow project yet, such as a sheet made earlier or a photo the user gave you. It goes to the user's Google account, so upload only what they asked for.
+1. `flow.py upload <picture>` checks the file (a picture, 10 MB at most) and prints a page script.
+2. Click "Add media menu", run the script with `javascript_tool`, then click "Upload" once, by handle. Always in this order: without the script, Upload opens a file window that you cannot see.
+3. `find` the field `flow-upload-field` and give its handle, the origin `https://flow.google.com` and the picture's full path to `file_upload`.
+4. Wait about 10 seconds. The picture appears under its own file name. Attach it with Cmd-click like any other, and say in the prompt what it shows and what to copy.
+
+One picture at a time: run the script again before each click on Upload. No `flow-upload-field`: stop and tell the user a file window may be open and needs Cancel. Never paste through the user's clipboard, because that wipes what they copied. If Flow asks the user to accept terms or confirm rights, that answer is theirs.
+
 ## 5. Collect
 1. List what is there: `[...document.querySelectorAll('img[data-media-id]')].map(i=>i.dataset.mediaId.slice(0,8)+' '+i.closest('[role=group]')?.getAttribute('aria-label'))`. Look at the page to match each one to its order.
 2. Run the script printed by `flow.py js` (or `flow.py js ID ID` for some) with `javascript_tool`, alone in its message. The answer is too long to show, so Claude Code saves it to a file and names it. About 6 pictures fit at once.
@@ -54,6 +63,6 @@ You read the buttons live, so a moved or restyled button needs nothing. Relearn 
 1. Read the page and find what replaced it. Never guess at a button that could spend credits, share, publish or delete.
 2. Correct `flow-page.json` and its `checked` date, and any step here that works differently. If the chosen model is gone, ask the user which to use.
 3. Make **one** picture, collect it and look at it. Only then send the rest.
-4. Run `tests/check_flow.py`; its pretend page may need the new names. Tell the user in one line what changed.
+4. Run `tests/check_flow.py` and `tests/check_upload.py`; their pretend pages may need the new names. Tell the user in one line what changed.
 
 Still not working after two honest tries: stop and tell the user.

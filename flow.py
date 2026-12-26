@@ -7,6 +7,7 @@
 
   flow.py plan FOLDER [--redo ID ...]        the missing orders in sending order, each prompt ready to paste as one JSON string
   flow.py check [SIZE]                       a page script that answers FLOW OK, FLOW CHANGED or FLOW STOP; run it before making pictures
+  flow.py upload PICTURE ...                 checks pictures from this computer, then prints the page script to run before each click on Upload
   flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
   flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script
                                              (without --from it looks in Downloads, for pictures saved by hand)
@@ -91,15 +92,29 @@ def file(orders,results,pairs,source):
         made[i]=dict(size=f'{w}x{h}',media=m,filed=datetime.datetime.now().astimezone().isoformat(timespec='minutes')); log.write_text(json.dumps(made,indent=1),encoding='utf-8')
     contact_sheet(results,orders); print('still missing:',', '.join(o['id'] for o in orders if not existing(results,o['id'])) or 'nothing'); return wrong
 
+UPLOAD_TYPES=('.png','.jpg','.jpeg','.webp','.gif','.heif','.heic') # pictures Flow's own file field accepts
+UPLOAD_MAX=10*1024*1024 # limit of the browser's file_upload tool
+
+def upload(paths):
+    wrong=0
+    for x in paths:
+        f=pathlib.Path(x).expanduser().resolve()
+        why='not found' if not f.is_file() else f'{f.suffix or "no ending"} is not a picture Flow takes' if f.suffix.lower() not in UPLOAD_TYPES else f'{f.stat().st_size/1048576:.1f} MB, over the 10 MB limit: save a smaller copy' if f.stat().st_size>UPLOAD_MAX else ''
+        wrong+=bool(why); print(f'  NOT READY {f}: {why}' if why else f'  ready {f}')
+    if wrong: sys.exit(1)
+    print('\nRun this before EACH click on Upload, one picture at a time:\n'+(HERE/'flow-upload.js').read_text(encoding='utf-8').strip())
+
 def main():
     for s in (sys.stdout,sys.stderr): s.reconfigure(encoding='utf-8')
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); c=p.add_subparsers(dest='what',required=True)
     x=c.add_parser('plan'); x.add_argument('folder'); x.add_argument('--redo',nargs='+',default=[])
     x=c.add_parser('check'); x.add_argument('size',nargs='?',default='')
+    x=c.add_parser('upload'); x.add_argument('pictures',nargs='+')
     x=c.add_parser('js'); x.add_argument('media',nargs='*')
     x=c.add_parser('file'); x.add_argument('folder'); x.add_argument('pairs',nargs='+'); x.add_argument('--from',dest='source')
     a=p.parse_args(); J=json.dumps
     if a.what=='check': print((HERE/'flow-check.js').read_text(encoding='utf-8').replace('__PAGE__',J(PAGE)).replace('__SIZE__',J(a.size)).strip()); return
+    if a.what=='upload': upload(a.pictures); return
     if a.what=='js': print(COLLECT.replace('__WANT__',J([m[:8] for m in a.media])).replace('__PICTURE__',J(PAGE['picture'])).replace('__FULL__',J(PAGE['full']))); return
     folder=pathlib.Path(a.folder).expanduser().resolve(); orders=load(folder); results=folder/'flow/results'; ids={o['id'] for o in orders}
     pairs=[(x.split('=',1)[0],x.split('=',1)[1][:8]) for x in a.pairs if '=' in x] if a.what=='file' else []
