@@ -1,0 +1,111 @@
+#!/usr/bin/env -S uv run -q --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pillow"]
+# ///
+"""Helper for making pictures in Google Flow with an AI agent's browser: what to send, a page check, and filing what came back.
+
+  flow.py plan FOLDER [--redo ID ...]        the missing orders in sending order, each prompt ready to paste as one JSON string
+  flow.py check [SIZE]                       a page script that answers FLOW OK, FLOW CHANGED or FLOW STOP; run it before making pictures
+  flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
+  flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script
+                                             (without --from it looks in Downloads, for pictures saved by hand)
+
+FOLDER holds flow/orders.json. MEDIA is the first 8 characters of the picture's data-media-id on the Flow page."""
+import argparse,base64,datetime,io,json,os,pathlib,re,shutil,sys,time
+from PIL import Image,ImageDraw,ImageOps
+
+HERE=pathlib.Path(__file__).resolve().parent
+PAGE=json.loads(pathlib.Path(os.environ.get('FLOW_PAGE') or HERE/'flow-page.json').read_text(encoding='utf-8'))
+DOWNLOADS=pathlib.Path(os.environ.get('FLOW_DOWNLOADS') or pathlib.Path.home()/'Downloads')
+SIZES=('16:9','9:16','1:1','4:3','3:4','3:2','2:3','5:4','4:5','21:9','4:1','1:4','8:1','1:8')
+
+def load(folder):
+    """Read flow/orders.json and build each full prompt: scene, what each reference is, style, shape, things to avoid."""
+    d=json.loads((folder/'flow/orders.json').read_text(encoding='utf-8')); orders=d['orders']; ids=[o['id'] for o in orders]
+    if not ids: sys.exit('orders.json has no orders')
+    if len(ids)!=len(set(ids)): sys.exit('two orders share an id')
+    by={o['id']:o for o in orders}
+    for n,o in enumerate(orders):
+        o.setdefault('size',d.get('size','16:9')); o.setdefault('attach',[])
+        if not re.fullmatch(r'[\w-]+',o['id']): sys.exit(f"{o['id']}: use only letters, numbers, - and _ in an id")
+        if not o.get('prompt'): sys.exit(f"{o['id']}: a prompt is needed")
+        if o['size'] not in SIZES: sys.exit(f"{o['id']}: size must be one of {', '.join(SIZES)}")
+        if bad:=[a for a in o['attach'] if a not in ids[:n]]: sys.exit(f"{o['id']} attaches {bad}, which is not an earlier order")
+        if bad:=[a for a in o['attach'] if not by[a].get('ref')]: sys.exit(f"{bad} needs a \"ref\" line, because {o['id']} attaches it")
+    for o in orders:
+        refs=o['attach'] and 'REFERENCES: the attached pictures come in no particular order. Recognise each one by what it shows, never by its position.\n'+'\n'.join('- '+by[a]['ref'] for a in o['attach'])
+        o['full']='\n\n'.join(x for x in (o['prompt'],refs,d.get('style'),f"COMPOSITION: {o['size']}.",d.get('avoid') and 'AVOID: '+d['avoid']) if x)
+    return orders
+
+def existing(results,i): return next((f for f in sorted(results.glob(i+'.*')) if f.suffix.lower() in ('.jpg','.jpeg','.png','.webp')),None)
+
+def contact_sheet(results,orders):
+    made=[(o,f) for o in orders if (f:=existing(results,o['id']))]
+    if not made: return
+    w,h,cols=300,340,min(4,len(made)); S=Image.new('RGB',(w*cols,h*-(-len(made)//cols)),'#111'); D=ImageDraw.Draw(S)
+    for n,(o,f) in enumerate(made):
+        x,y=n%cols*w,n//cols*h; im=ImageOps.contain(Image.open(f).convert('RGB'),(w-10,h-30)); S.paste(im,(x+5,y+25)); D.text((x+6,y+6),o['id'],fill='white')
+    S.save(results/'sheet.jpg',quality=90); print('look at:',results/'sheet.jpg')
+
+def plan(orders,results,redo):
+    left=[o for o in orders if o['id'] in redo or (not redo and not existing(results,o['id']))]; ids={o['id'] for o in left}
+    if not left: print('nothing missing'); return
+    if need:={a for o in left for a in o['attach']}-ids: print('must already be in the Flow project (else make them there first):',', '.join(sorted(need)))
+    n=0
+    while left:
+        waiting={o['id'] for o in left}; ready=sorted((o for o in left if not set(o['attach'])&waiting),key=lambda o:o['size']); left=[o for o in left if o not in ready]; n+=1
+        if n==1: print(f"FIRST: on the Flow page with the settings open, run the script from `flow.py check {ready[0]['size']}`. Send only after FLOW OK.")
+        print(f'\n=== wave {n}: send these one after another, no waiting')
+        for o in ready: print(f"\n{o['id']} | size {o['size']} | attach {', '.join(o['attach']) or 'nothing'}\n{json.dumps(o['full'],ensure_ascii=False)}")
+
+# Asks for the best JPEG. The browser tool cuts a long answer (seen at about 3.3 million characters), so it stops well before that and names the rest.
+COLLECT='''(async()=>{const want=__WANT__; const pics=[...document.querySelectorAll(__PICTURE__)].filter(i=>!want.length||want.includes(i.dataset.mediaId.slice(0,8)));
+const out=[],left=[],bad=[]; let n=0;
+for(const i of pics){const m=i.dataset.mediaId.slice(0,8); if(n>2400000){left.push(m);continue}
+ const q=await fetch(i.src.replace(/=s\\d+[^=]*$/,__FULL__)); if(!q.ok){bad.push(m+':'+q.status);continue}
+ const b=await q.blob(); const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)}); n+=d.length; out.push('FLOWPIC '+m+' '+d)}
+return out.join('\\n')+'\\nFLOWEND '+out.length+' LEFT '+left.join(' ')+' BAD '+bad.join(' ')})()'''
+
+def unpack(path):
+    t=pathlib.Path(path).read_text(encoding='utf-8'); end=re.search(r'FLOWEND (\d+) LEFT ([\w ]*?) BAD ([\w: ]*)',t)
+    if not end: sys.exit('that file is cut short. Collect again, fewer at a time.')
+    pics={m:base64.b64decode(b) for m,b in re.findall(r'FLOWPIC (\w{8}) data:image/\w+;base64,([A-Za-z0-9+/=]+)',t)}
+    if end[2].strip(): print('  still to collect:',end[2])
+    if end[3].strip(): print('  the page would not give:',end[3])
+    if int(end[1])!=len(pics): sys.exit(f'{end[1]} pictures asked for, {len(pics)} came. Collect again.')
+    return pics
+
+def file(orders,results,pairs,source):
+    by={o['id']:o for o in orders}; pics=unpack(source) if source else None; log=results/'made.json'; made=json.loads(log.read_text(encoding='utf-8')) if log.exists() else {}; wrong=0
+    for i,m in pairs:
+        if pics is not None: found=[pics[m]] if m in pics else []
+        else: found=[f.read_bytes() for f in DOWNLOADS.glob(f'*_{m}*.*') if f.suffix.lower() in ('.jpg','.jpeg','.png','.webp')] if len(m)==8 else []
+        if len(found)!=1: wrong+=1; print(f'  NOT FILED {i}: {len(found)} pictures match {m}'); continue
+        im=Image.open(io.BytesIO(found[0])); im.load(); w,h=im.size; a,b=map(int,by[i]['size'].split(':'))
+        if abs(w/h/(a/b)-1)>.05: wrong+=1; print(f"  NOT FILED {i}: {w}x{h} is not {by[i]['size']}"); continue
+        if w*h<PAGE['min_pixels']: wrong+=1; print(f'  NOT FILED {i}: only {w}x{h}, a small preview and not the full picture'); continue
+        results.mkdir(parents=True,exist_ok=True)
+        if old:=existing(results,i): (results/'old').mkdir(exist_ok=True); old.replace(results/'old'/f'{old.stem}-{int(time.time()*1000)}{old.suffix}')
+        (results/f"{i}.{im.format.lower().replace('jpeg','jpg')}").write_bytes(found[0]); print(f'  filed {i}  {w}x{h}')
+        made[i]=dict(size=f'{w}x{h}',media=m,filed=datetime.datetime.now().astimezone().isoformat(timespec='minutes')); log.write_text(json.dumps(made,indent=1),encoding='utf-8')
+    contact_sheet(results,orders); print('still missing:',', '.join(o['id'] for o in orders if not existing(results,o['id'])) or 'nothing'); return wrong
+
+def main():
+    for s in (sys.stdout,sys.stderr): s.reconfigure(encoding='utf-8')
+    p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); c=p.add_subparsers(dest='what',required=True)
+    x=c.add_parser('plan'); x.add_argument('folder'); x.add_argument('--redo',nargs='+',default=[])
+    x=c.add_parser('check'); x.add_argument('size',nargs='?',default='')
+    x=c.add_parser('js'); x.add_argument('media',nargs='*')
+    x=c.add_parser('file'); x.add_argument('folder'); x.add_argument('pairs',nargs='+'); x.add_argument('--from',dest='source')
+    a=p.parse_args(); J=json.dumps
+    if a.what=='check': print((HERE/'flow-check.js').read_text(encoding='utf-8').replace('__PAGE__',J(PAGE)).replace('__SIZE__',J(a.size)).strip()); return
+    if a.what=='js': print(COLLECT.replace('__WANT__',J([m[:8] for m in a.media])).replace('__PICTURE__',J(PAGE['picture'])).replace('__FULL__',J(PAGE['full']))); return
+    folder=pathlib.Path(a.folder).expanduser().resolve(); orders=load(folder); results=folder/'flow/results'; ids={o['id'] for o in orders}
+    pairs=[(x.split('=',1)[0],x.split('=',1)[1][:8]) for x in a.pairs if '=' in x] if a.what=='file' else []
+    if a.what=='file' and len(pairs)!=len(a.pairs): sys.exit('write each picture as ID=MEDIA')
+    if bad:=[i for i in [*getattr(a,'redo',[]),*(i for i,_ in pairs)] if i not in ids]: sys.exit(f'no such order: {bad}')
+    if a.what=='plan': plan(orders,results,a.redo)
+    else: sys.exit(1 if file(orders,results,pairs,a.source) else 0)
+
+if __name__=='__main__': main()

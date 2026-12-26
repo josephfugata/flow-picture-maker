@@ -1,0 +1,18 @@
+{
+ "size": "16:9",
+ "style": "FINISH: a frame from a hand-drawn 2D animated film, clean dark outlines, flat colours, soft shading.",
+ "avoid": "writing, letters, numbers, logos, watermarks, extra people beyond those described",
+ "orders": [
+  {
+   "id": "01-baker-sheet",
+   "prompt": "Character sheet of one woman, shown three times, full body, side by side with wide gaps, on a flat pale grey background with no floor or shadow. THE BAKER: about sixty, short silver hair, round face, red apron over a white shirt. POSES, left to right: standing; carrying a tray; laughing.",
+   "ref": "The sheet of a woman with short silver hair and a red apron is THE BAKER. Copy her face, hair and clothes. It repeats one person; she appears once in the scene."
+  },
+  {
+   "id": "02-baker-window",
+   "size": "1:1",
+   "attach": ["01-baker-sheet"],
+   "prompt": "THE BAKER, about sixty, short silver hair, red apron, puts one round loaf in her shop window at sunrise. We look in from the street, eye level. Warm light inside, blue morning outside."
+  }
+ ]
+}

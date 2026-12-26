@@ -1,0 +1,14 @@
+{
+ "_": "What Google Flow's page must show for the steps in SKILL.md to hold. When Flow changes, relearn the steps, then correct this file.",
+ "checked": "Sat Dec 26, 2026",
+ "box": "What do you want to create?",
+ "start": "Start generation",
+ "settings": "Settings trigger",
+ "shape": "Aspect ratio: ",
+ "chosen": ["Image", "Medium", "x1"],
+ "model": "Nano Banana 2.1",
+ "credits": "Generating will use (\\d+) credits?",
+ "picture": "img[data-media-id]",
+ "full": "=s0-l100",
+ "min_pixels": 700000
+}
