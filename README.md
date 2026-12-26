@@ -1,6 +1,41 @@
 # Flow Picture Maker
 
-A skill for [Claude Code](https://claude.com/claude-code). Give it a list of pictures, and Claude makes them in [Google Flow](https://flow.google.com) with your own Google account: it types the prompts, attaches the references, and saves the full-size files under the right names.
+![Stop making AI pictures one by one. Let Claude do it.](docs/banner.jpg)
+
+Tell Claude what pictures you need, in normal words. It writes the prompts, makes the pictures in [Google Flow](https://flow.google.com) with your own account, checks them, and saves them with proper names. It is a free skill for [Claude Code](https://claude.com/claude-code), and you don't need to know how to code.
+
+## Why I made this
+I make story videos, and one story can need 12 pictures. Each picture was seven little jobs: paste the prompt, add the reference, pick the shape, click generate, wait, download, rename. For 12 pictures, that is 84.
+
+I tried the other ways first:
+
+| What I tried | What stopped me |
+|---|---|
+| **By hand in Flow** | Good pictures, but I did every paste, click and download |
+| **Google's paid API** | Claude built a tool for it. I stopped there, because every picture costs money |
+| **Google's Antigravity tool** | No extra cost on my plan, but after 10 pictures I had to wait hours for more |
+| **Claude in Flow, with Flow's Download button** | I still had to click Save for every picture |
+
+What worked: Claude uses Flow in its own built-in browser and collects the full-size pictures straight from the page. No Save clicks, and Flow showed 0 credits per picture on my account.
+
+## How it compares
+
+| | This skill | Typical browser extension | Google's API |
+|---|---|---|---|
+| **Who writes the prompts** | Claude, from your description | You | You, or your app |
+| **Who checks the pictures** | Claude looks at each one and redoes the bad ones | You | You, or your app |
+| **Cost per picture** | Flow showed 0 credits for us | Whatever Flow charges, plus the extension if it is paid | [About $0.034](https://aistudio.google.com/docs/pricing) (Nano Banana 2.1, 1K) |
+| **What you set up** | Claude desktop app, a Google account with Flow, uv | An add-on with access to your browser | A billing account and a secret key |
+| **When Flow's page changes** | Claude reads the page live, and a check names what to relearn | You wait for an update | Not affected |
+| **Official** | No | No | Yes |
+
+**Use something else when it fits better:**
+- **An extension,** if you already have a long list of finished prompts and only need them run.
+- **The API,** if you are building an app, need thousands of pictures, or need something Google officially supports.
+
+This skill also uses your Claude plan while it works. Extensions differ, so check the one you have in mind; we compared what they commonly offer and did not test them. Prices were checked on December 26, 2026.
+
+## See it
 
 ![A character sheet of a baker, and the same baker in her shop window](docs/example.jpg)
 
