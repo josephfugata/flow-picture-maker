@@ -3,7 +3,7 @@ Run: uv run --no-project --with playwright --with pillow python tests/check_tool
 import glob,io,os,pathlib,subprocess,sys
 from PIL import Image
 from playwright.sync_api import sync_playwright
-os.environ.pop('CLAUDE_CODE_SESSION_ID',None) # a test is not a picture run
+os.environ['FLOW_LEDGER']=os.devnull # a test is not a picture run
 H=pathlib.Path(__file__).resolve().parent.parent; bad=0
 def say(good,name,got=''): global bad; bad+=not good; print('ok  ' if good else 'BAD ',name,'->',str(got).strip()[:120])
 def run(f,*a): return subprocess.run(['uv','run','-q','--script',str(f),*a],capture_output=True,text=True)
@@ -25,9 +25,9 @@ with sync_playwright() as p:
         def guard(n):
             try: return pg.evaluate(f'__flow.attached({n})')
             except Exception as e: return str(e)
-        say('Do not send' in guard(1),'stops when none is attached',guard(1))
+        x=guard(1); say('Do not send' in x,'stops when none is attached',x); say(pg.evaluate("sessionStorage.getItem('__flowlog')") in (None,'[]'),'one miss is normal and not noted'); guard(1)
         pg.evaluate("()=>{const i=new Image();i.alt='Ingredient image';document.body.append(i)}"); say(guard(1)=='attached: 1','passes with one attached',guard(1)); say('Do not send' in guard(2),'stops when one is missing',guard(2))
-        got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG attached 0 pictures instead of 1, attached 1 pictures instead of 2' in got,'trouble goes along with the pictures',got[-90:])
+        got=pg.evaluate('__flow.pics("aaaaaaaa")'); say(got.endswith('FLOWLOG a reference did not attach after two tries'),'trouble goes along with the pictures',got[-90:])
         got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG' not in got,'and only once',got[-40:])
         pg.reload(); pg.evaluate(run(H/'flow.py','tools').stdout); got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG the page was reloaded' in got,'a reload is noted',got[-60:])
     finally: b.close()

@@ -47,7 +47,7 @@ This skill also uses your Claude plan while it works. Extensions differ, so chec
 - **Works side by side.** It sends orders without waiting for each one. In our test, four pictures took about a minute.
 - **No Save window.** It collects the full-size pictures through the open page, four to six at a time.
 - **Checks before it spends.** A quick page check stops if pictures cost credits, the wrong model or shape is chosen, or a robot check appears.
-- **Improves itself.** It notes trouble while it works, such as a wrong attachment, a reload or a redo, and Claude can't finish until the run is reviewed. If you turn self-patching on, Claude also corrects the skill, and the change is kept only when every test passes. The safety limits can't be patched away. What it learned is in [`MISTAKES.md`](MISTAKES.md).
+- **Remembers its mistakes, without interrupting you.** Trouble such as a reload, a redo or a wrong shape is added to a small ledger on your computer while Claude works. Nothing waits for it and nothing is sent anywhere. When you want to, you can have Claude turn the list into improvements.
 - **Copes with a new layout.** Claude reads the buttons live. If a name changes, the check says which, and the skill explains how to relearn only that part.
 
 ## You need
@@ -61,14 +61,6 @@ git clone https://github.com/josephfugata/flow-picture-maker ~/.claude/skills/fl
 ```
 Start a new Claude Code session. To update later, run `git pull` in that folder.
 
-The skill brings one small hook, [`learn.py`](learn.py). It runs only in sessions that use the skill, and holds a session at most three times until the picture run is reviewed.
-
-**Let it patch itself (off by default):**
-```bash
-git -C ~/.claude/skills/flow-picture-maker config --local flowpicturemaker.autocommit true
-```
-Each tested patch becomes a commit in your copy. Nothing is ever pushed. Your copy then differs from this one, so a later `git pull` may need a merge.
-
 ## Use
 Tell Claude what you want, for example:
 
@@ -79,6 +71,13 @@ To start from a picture you already have:
 > Use flow-picture-maker. Upload ~/Pictures/baker.jpg to Flow and make her riding a bicycle.
 
 Claude writes the orders in `flow/orders.json`, opens Flow, asks you to sign in if needed, and puts the results in `flow/results/`. See [`example/flow/orders.json`](example/flow/orders.json) for the format and [`SKILL.md`](SKILL.md) for the full steps.
+
+## Improve it from its mistakes
+The ledger (`ledger.jsonl` in the skill's folder) only collects. When you feel like it, tell Claude:
+
+> Apply the flow-picture-maker mistakes.
+
+Claude shows what was caught and corrects the skill. A change is kept only if every test passes, and the safety limits can't be changed this way. It becomes a commit in your copy, so a later `git pull` may need a merge. Fixes so far are in [`MISTAKES.md`](MISTAKES.md); the steps are in [`APPLY.md`](APPLY.md).
 
 ## Good to know
 - **Tested** on December 26 and 28, 2026, on a Mac, with Nano Banana 2.1 at medium thinking, in 16:9, 9:16 and 1:1. Uploading was tested with two JPEGs of under 1 MB. Other shapes, other picture types, Windows and Linux are not tested yet.
@@ -95,7 +94,7 @@ uv run --no-project --with playwright --with pillow python tests/check_upload.py
 uv run --no-project --with playwright --with pillow python tests/check_tools.py
 uv run --no-project --with playwright --with pillow python tests/check_learn.py
 ```
-These run the page check, the upload step and the short page commands against pretend pages, and the self-patching in a throwaway copy, so they need no account. They use Playwright's headless browser; if you don't have it, run `uvx playwright install chromium-headless-shell` first.
+These run the page check, the upload step and the short page commands against pretend pages, and the ledger in a throwaway copy, so they need no account. They use Playwright's headless browser; if you don't have it, run `uvx playwright install chromium-headless-shell` first.
 
 ## Contributing
 Flow changes often. If the check reports `FLOW CHANGED`, a pull request that corrects `flow-page.json` helps everyone. So does a new row for `MISTAKES.md`; keep names, clients and links out of it.

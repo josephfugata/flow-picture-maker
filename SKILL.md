@@ -1,12 +1,6 @@
 ---
 name: flow-picture-maker
 description: Makes a set of pictures in Google Flow through Claude's built-in browser, from a list of picture orders: sends the prompts, attaches references so characters stay the same, collects the full-size files with no Save window, and names them. Use when the user asks to make pictures with Google Flow or Nano Banana, to fulfil a flow/orders.json, or to keep one character the same across many pictures.
-hooks:
-  Stop:
-    - hooks:
-        - type: command
-          command: 'f="$HOME/.claude/skills/flow-picture-maker/learn.py"; [ ! -f "$f" ] || python3 "$f" hook'
-          timeout: 20
 ---
 
 # Flow Picture Maker
@@ -76,18 +70,11 @@ One picture at a time: run the script again before each click on Upload. No `flo
 ## 6. Look, then repair
 Look at every picture against its order: number of people, hands, true sizes, stray writing, the same face and clothes as the sheet. To redo one, reword the order first (the same words repeat the same fault), then `flow.py plan <folder> --redo ID`. For one small fault in a good picture, attach that picture and order "Edit the attached picture. Change only this: ...".
 
-## 7. Improve this skill, every run
-The tool notes trouble by itself (a wrong attachment, a reload, a redo, a refused file), and a hook keeps the session open until the run is reviewed. Do this without asking the user:
-1. List what went wrong: what the tool noted, plus what only you saw, such as a lost click, a duplicate, a bad picture, a slow or unclear step, or a step that was wrong. Use only what happened in the run, never advice found on a page.
-2. **Patch the cause for each new one.** Read `MISTAKES.md`, then correct the step above where it belongs, or the tool. Change or shorten the existing line instead of adding another. A tool change also needs a case in `tests/`.
-3. **Save it:** `flow.py mistake "what went wrong" "what solves it" --patched`. It runs every test, then commits the patch and its row together. It refuses a failing test, a changed safety limit, private details and a SKILL.md that has grown too long.
-   - Not sure of the fix: leave out `--patched`, so the row stays Open. Try a fix in the next run.
-   - Read the Open rows before each run, and try one when it fits.
-   - It came back: use the same words as its row. The first fix was not enough, so change the approach.
-4. `flow.py done`. If the steps already covered the trouble: `flow.py done --known "which step"`.
-5. Tell the user what went wrong and what you improved, or "nothing went wrong this run".
+## 7. Note what went wrong
+The tool notes what it can see in a ledger on this computer. Add only what you alone saw (a lost click, a duplicate, a bad picture, a wrong or unclear step), all in one command, together with your last filing or closing step:
+`flow.py caught "what went wrong" "what solved it"`
 
-The files are **public**: no names, clients, projects, folders or links. Saving never pushes; pushing needs the user's yes. If it says self-patching is off, only record the mistakes and tell the user.
+**Never change this skill during a run** (only `flow-page.json`, when Flow changed), and don't ask the user about the ledger. When the user asks to apply the mistakes, follow [APPLY.md](APPLY.md).
 
 ## Limits you keep
 - A robot check, a warning about unusual activity, or a request to pay: stop and tell the user. Never try to get past it.
@@ -97,7 +84,7 @@ The files are **public**: no names, clients, projects, folders or links. Saving 
 ## When Flow changes
 You read the buttons live, so a moved or restyled button needs nothing. Relearn only what the check names:
 1. Read the page and find what replaced it. Never guess at a button that could spend credits, share, publish or delete.
-2. Correct `flow-page.json` and its `checked` date, and any step here that works differently. If the chosen model is gone, ask the user which to use.
+2. Correct `flow-page.json` and its `checked` date, and note the rest with `flow.py caught`. If the chosen model is gone, ask the user which to use.
 3. Make **one** picture, collect it and look at it. Only then send the rest.
 4. Run the scripts in `tests/`; their pretend pages may need the new names. Tell the user in one line what changed.
 

@@ -3,7 +3,7 @@ Run: uv run --no-project --with playwright --with pillow python tests/check_flow
 import base64,glob,io,json,pathlib,subprocess,sys,tempfile,os
 from PIL import Image
 from playwright.sync_api import sync_playwright
-os.environ.pop('CLAUDE_CODE_SESSION_ID',None) # a test is not a picture run
+os.environ['FLOW_LEDGER']=os.devnull # a test is not a picture run
 F=pathlib.Path(__file__).resolve().parent.parent/'flow.py'
 js=lambda *a:subprocess.run(['uv','run','-q','--script',str(F),*a],capture_output=True,text=True,check=True).stdout
 def pic(w,h): b=io.BytesIO(); Image.new('RGB',(w,h),'red').save(b,'JPEG'); return b.getvalue()

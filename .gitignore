@@ -1,5 +1,5 @@
 results/
-.run/
+ledger.jsonl
 __pycache__/
 .DS_Store
 .env*

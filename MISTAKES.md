@@ -1,5 +1,5 @@
 # Mistakes
-What went wrong in real runs, and what solved it. `flow.py mistake` adds a row. **Fixed** means the steps in `SKILL.md` now cover it. This file is public: no names, clients, projects, folders or links.
+What went wrong in real runs, and what solved it. `flow.py apply` adds a row when a fix is applied. **Fixed** means the skill now covers it. This file is public: no names, clients, projects, folders or links.
 
 | When | What went wrong | What solved it | Status |
 |---|---|---|---|
