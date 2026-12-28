@@ -15,7 +15,7 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 - **`ref`** is needed on every order that others attach. Say what the picture shows and what to copy, never "the first picture": attachments have no fixed order.
 - Leave writing out of pictures and add it later in the edit.
 - **Say these in the FIRST order,** because they caused most redos:
-  - A face or feeling that must read at a glance: how big it is ("the face fills more than half of the picture's height") and how strong ("mouth wide open").
+  - A face or feeling that must read at a glance: put it first and alone ("extreme close-up of one face, it fills the picture from top to bottom"), say how strong ("both rows of clenched teeth showing"), and let anything else show only at an edge.
   - The exact number of people or things, and "nothing else".
   - Room for something added later: "the top half is completely empty sky".
   - A picture to cut out: plain light grey background, no shadow, whole subject inside the frame, solid parts with no gaps.
