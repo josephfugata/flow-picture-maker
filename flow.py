@@ -103,7 +103,8 @@ TOOLS='''(()=>{const count=()=>document.querySelectorAll(__ATTACHED__).length;
 window.__flow={check:S=>__CHECK__,
 pics:(...W)=>__COLLECT__,
 attached:n=>{const c=count(); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
-list:()=>[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+'\\nattached: '+count()};
+making:()=>[...document.querySelectorAll('[role=group]')].filter(g=>!g.querySelector(__PICTURE__)).map(g=>[(g.innerText||'').match(/\\d+%|Queued|Failed/i)?.[0],(g.getAttribute('aria-label')||'').slice(0,60)]).filter(x=>x[0]).map(x=>'NOT DONE YET '+x.join(' ')+'\\n').join(''),
+list:()=>window.__flow.making()+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+'\\nattached: '+count()};
 return 'FLOW TOOLS READY'})()'''
 def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture']))
 

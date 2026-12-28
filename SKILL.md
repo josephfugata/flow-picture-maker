@@ -44,12 +44,12 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 
 **Orders with a reference, one at a time:**
 1. `find` the picture, the prompt box and "Start generation" again. Handles go stale whenever a new picture appears.
-2. `scroll_to` the picture, wait 1 second, then Cmd-click it (Ctrl-click on Windows).
+2. `scroll_to` the picture, wait 1 second, Cmd-click it (Ctrl-click on Windows), wait 2 seconds and run `__flow.attached(1)`. **If it says 0, Cmd-click it once more.** That is normal when the same picture was used in the order before: it keeps a white highlight after sending, and the first click only removes that.
 3. `find` the prompt box again, because attaching rebuilds it. Fill in the prompt and wait 2 seconds.
-4. Run `__flow.attached(1)` (or the number the order needs) in the same batch, right before Start. It stops the batch when the number is wrong. If it says 0, the click only moved the focus: Cmd-click the picture once more and count again.
+4. Run `__flow.attached(1)` (or the number the order needs) in the same batch, right before Start. It stops the batch when the number is wrong.
 5. Click "Start generation".
 
-**Never reload the page to clear a reference:** it clears by itself after sending. A reload hides pictures still being made, and they get ordered twice. **Before ordering any picture again,** wait 15 seconds and run `__flow.list()`.
+**Never reload the page to clear a reference:** it clears by itself after sending, even though the picture keeps its highlight. A reload hides pictures still being made, and they get ordered twice. **Before ordering any picture again,** run `__flow.list()`: `NOT DONE YET` names the ones still being made, so wait for those.
 
 ### A reference from the user's computer
 For a picture that is not in the Flow project yet, such as a sheet made earlier or a photo the user gave you. It goes to the user's Google account, so upload only what they asked for.
@@ -61,7 +61,7 @@ For a picture that is not in the Flow project yet, such as a sheet made earlier 
 One picture at a time: run the script again before each click on Upload. No `flow-upload-field`: stop and tell the user a file window may be open and needs Cancel. Never paste through the user's clipboard, because that wipes what they copied. If Flow asks the user to accept terms or confirm rights, that answer is theirs.
 
 ## 5. Collect
-1. Run `__flow.list()`. Look at the page to match each one to its order.
+1. Run `__flow.list()` until nothing is `NOT DONE YET`. Look at the page to match each one to its order.
 2. Run `await __flow.pics('ID','ID')` with `javascript_tool`, alone in its message: 4 square pictures at a time, or 5 tall or wide ones. The answer is too long to show, so Claude Code saves it to a file and names it. That "exceeds maximum" message is success; don't open the file.
 3. In the next message: `flow.py file <folder> 01-baker-sheet=0830a5bf ... --from <that file>`. It refuses cut-off files, wrong shapes and small previews, files the rest in `flow/results/`, keeps old versions, and makes `sheet.jpg`.
 4. **Close the tab only after `flow.py file` says `still missing: nothing`,** never in the same message.

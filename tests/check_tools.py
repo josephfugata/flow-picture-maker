@@ -10,7 +10,7 @@ def pic(w,h): b=io.BytesIO(); Image.new('RGB',(w,h),'red').save(b,'JPEG'); retur
 PAGE='''<meta charset=utf-8><body><div role=textbox contenteditable aria-label="What do you want to create?">x</div><button aria-label="Start generation">go</button>
 <button aria-label="Settings trigger">Nano Banana 2.1 x1</button><button aria-label="Aspect ratio: 9:16">9:16</button><button role=radio aria-checked=true>Image</button>
 <button role=radio aria-checked=true>Medium</button><button role=radio aria-checked=true>x1</button><p>Generating will use 0 credits</p>
-<div role=group aria-label="A red door"><img data-media-id="aaaaaaaa-1" src="https://flow.test/asb/pic=s512-rw"></div><div role=group aria-label="A lamp"><img data-media-id="bbbbbbbb-1" src="https://flow.test/asb/pic=s512-rw"></div></body>'''
+<div role=group aria-label="A red door"><img data-media-id="aaaaaaaa-1" src="https://flow.test/asb/pic=s512-rw"></div><div role=group aria-label="A lamp"><img data-media-id="bbbbbbbb-1" src="https://flow.test/asb/pic=s512-rw"></div><div role=group aria-label="A slow cat">43% A slow cat</div><div role=group aria-label="Media filters">search</div></body>'''
 with sync_playwright() as p:
     found=sorted(glob.glob(str(pathlib.Path.home()/'Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell')))
     b=p.chromium.launch(**({'executable_path':found[-1]} if found else {}))
@@ -18,7 +18,7 @@ with sync_playwright() as p:
         pg=b.new_page(); pg.route('**/*',lambda r:r.fulfill(body=pic(768,1376),content_type='image/jpeg') if '/asb/' in r.request.url else r.fulfill(body=PAGE,content_type='text/html'))
         pg.goto('https://flow.test/'); got=pg.evaluate(run(H/'flow.py','tools').stdout); say(got=='FLOW TOOLS READY','tools load',got)
         for name,js,want in (('check, right shape',"__flow.check('9:16')",'FLOW OK'),('check, wrong shape',"__flow.check('4:3')",'FLOW CHANGED: shape is not 4:3'),('check, no shape','__flow.check()','FLOW OK'),
-         ('list','__flow.list()','aaaaaaaa A red door\nbbbbbbbb A lamp\nattached: 0'),('nothing attached is right','__flow.attached(0)','attached: 0'),
+         ('list','__flow.list()','NOT DONE YET 43% A slow cat\naaaaaaaa A red door\nbbbbbbbb A lamp\nattached: 0'),('nothing attached is right','__flow.attached(0)','attached: 0'),
          ('one picture','__flow.pics("bbbbbbbb-1")','FLOWEND 1 LEFT'),('all pictures','__flow.pics()','FLOWEND 2 LEFT')):
             got=pg.evaluate(js); say(want in got,name,got[-90:])
         def guard(n):

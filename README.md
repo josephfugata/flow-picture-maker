@@ -73,7 +73,7 @@ To start from a picture you already have:
 Claude writes the orders in `flow/orders.json`, opens Flow, asks you to sign in if needed, and puts the results in `flow/results/`. See [`example/flow/orders.json`](example/flow/orders.json) for the format and [`SKILL.md`](SKILL.md) for the full steps.
 
 ## Good to know
-- **Tested** on December 26, 2026, on a Mac, with Nano Banana 2.1 at medium thinking, in 16:9, 9:16 and 1:1. Uploading was tested with two JPEGs of under 1 MB. Other shapes, other picture types, Windows and Linux are not tested yet.
+- **Tested** on December 26 and 28, 2026, on a Mac, with Nano Banana 2.1 at medium thinking, in 16:9, 9:16 and 1:1. Uploading was tested with two JPEGs of under 1 MB. Other shapes, other picture types, Windows and Linux are not tested yet.
 - **Cost:** Flow showed 0 credits per picture on the account we used. Yours may differ. The skill stops and asks if Flow shows a cost.
 - **Another model:** change `model` and `chosen` in `flow-page.json`.
 - **Google's rules:** Google may limit or not allow automated use of Flow. Read its terms and use this at your own risk. The skill works at a normal pace and never tries to get past a robot check.
