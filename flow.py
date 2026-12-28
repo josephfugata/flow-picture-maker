@@ -7,13 +7,16 @@
 
   flow.py plan FOLDER [--redo ID ...]        the missing orders in sending order, each prompt ready to paste as one JSON string
   flow.py check [SIZE]                       a page script that answers FLOW OK, FLOW CHANGED or FLOW STOP; run it before making pictures
+  flow.py tools                              one page script to run once per page load; it adds the short commands __flow.check('16:9'), __flow.list(),
+                                             __flow.attached(1) and __flow.pics('ID','ID'), so nothing long is typed again
   flow.py upload PICTURE ...                 checks pictures from this computer, then prints the page script to run before each click on Upload
   flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
   flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script
                                              (without --from it looks in Downloads, for pictures saved by hand)
+  flow.py mistake "WHAT WENT WRONG" "WHAT SOLVED IT"   adds a row to MISTAKES.md, and commits it where auto-commit is turned on
 
 FOLDER holds flow/orders.json. MEDIA is the first 8 characters of the picture's data-media-id on the Flow page."""
-import argparse,base64,datetime,io,json,os,pathlib,re,shutil,sys,time
+import argparse,base64,datetime,io,json,os,pathlib,re,subprocess,sys,time
 from PIL import Image,ImageDraw,ImageOps
 
 HERE=pathlib.Path(__file__).resolve().parent
@@ -92,6 +95,33 @@ def file(orders,results,pairs,source):
         made[i]=dict(size=f'{w}x{h}',media=m,filed=datetime.datetime.now().astimezone().isoformat(timespec='minutes')); log.write_text(json.dumps(made,indent=1),encoding='utf-8')
     contact_sheet(results,orders); print('still missing:',', '.join(o['id'] for o in orders if not existing(results,o['id'])) or 'nothing'); return wrong
 
+def check_script(size): return (HERE/'flow-check.js').read_text(encoding='utf-8').replace('__PAGE__',json.dumps(PAGE)).replace('__SIZE__',size).strip().rstrip(';')
+def collect_script(want): return COLLECT.replace('__WANT__',want).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__FULL__',json.dumps(PAGE['full']))
+
+# The same check and collect scripts, kept on the page under short names.
+TOOLS='''(()=>{const count=()=>document.querySelectorAll(__ATTACHED__).length;
+window.__flow={check:S=>__CHECK__,
+pics:(...W)=>__COLLECT__,
+attached:n=>{const c=count(); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
+list:()=>[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+'\\nattached: '+count()};
+return 'FLOW TOOLS READY'})()'''
+def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture']))
+
+PRIVATE=((r'(/Users/|/home/|[A-Za-z]:\\|~/)','a folder on this computer'),(r'[\w.+-]+@[\w-]+\.\w+','an email address'),(r'https?://','a link'))
+def mistake(what,fix):
+    """One row in MISTAKES.md. The repo is public, so rows stay general; the commit holds that file only and never pushes."""
+    what,fix=(' '.join(x.split()).replace('|','/') for x in (what,fix)); log=HERE/'MISTAKES.md'
+    if not what or not fix: sys.exit('say what went wrong and what solved it ("not solved yet" is fine)')
+    for pattern,name in PRIVATE:
+        if re.search(pattern,what+' '+fix): sys.exit(f'NOT SAVED: this holds {name}. The file is public: write it without names, clients, projects, folders or links.')
+    text=log.read_text(encoding='utf-8')
+    if f'| {what} |' in text: print('already in MISTAKES.md'); return
+    log.write_text(text.rstrip()+f'\n| {datetime.date.today():%Y-%m-%d} | {what} | {fix} | Open |\n',encoding='utf-8'); print('added to',log)
+    git=lambda *a:subprocess.run(['git','-C',str(HERE),*a],capture_output=True,text=True)
+    if git('config','--local','flowpicturemaker.autocommit').stdout.strip()!='true': print('not committed: auto-commit is off in this copy'); return
+    r=git('commit','-q','-m','Mistake: '+what[:60],'--only','--','MISTAKES.md'); print('committed, not pushed' if r.returncode==0 else 'NOT COMMITTED: '+(r.stderr or r.stdout).strip())
+    if r.returncode: sys.exit(1)
+
 UPLOAD_TYPES=('.png','.jpg','.jpeg','.webp','.gif','.heif','.heic') # pictures Flow's own file field accepts
 UPLOAD_MAX=10*1024*1024 # limit of the browser's file_upload tool
 
@@ -109,13 +139,16 @@ def main():
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); c=p.add_subparsers(dest='what',required=True)
     x=c.add_parser('plan'); x.add_argument('folder'); x.add_argument('--redo',nargs='+',default=[])
     x=c.add_parser('check'); x.add_argument('size',nargs='?',default='')
+    c.add_parser('tools'); x=c.add_parser('mistake'); x.add_argument('wrong'); x.add_argument('fix')
     x=c.add_parser('upload'); x.add_argument('pictures',nargs='+')
     x=c.add_parser('js'); x.add_argument('media',nargs='*')
     x=c.add_parser('file'); x.add_argument('folder'); x.add_argument('pairs',nargs='+'); x.add_argument('--from',dest='source')
     a=p.parse_args(); J=json.dumps
-    if a.what=='check': print((HERE/'flow-check.js').read_text(encoding='utf-8').replace('__PAGE__',J(PAGE)).replace('__SIZE__',J(a.size)).strip()); return
+    if a.what=='check': print(check_script(J(a.size))); return
+    if a.what=='tools': print(tools()); return
+    if a.what=='mistake': mistake(a.wrong,a.fix); return
     if a.what=='upload': upload(a.pictures); return
-    if a.what=='js': print(COLLECT.replace('__WANT__',J([m[:8] for m in a.media])).replace('__PICTURE__',J(PAGE['picture'])).replace('__FULL__',J(PAGE['full']))); return
+    if a.what=='js': print(collect_script(J([m[:8] for m in a.media]))); return
     folder=pathlib.Path(a.folder).expanduser().resolve(); orders=load(folder); results=folder/'flow/results'; ids={o['id'] for o in orders}
     pairs=[(x.split('=',1)[0],x.split('=',1)[1][:8]) for x in a.pairs if '=' in x] if a.what=='file' else []
     if a.what=='file' and len(pairs)!=len(a.pairs): sys.exit('write each picture as ID=MEDIA')

@@ -45,8 +45,9 @@ This skill also uses your Claude plan while it works. Extensions differ, so chec
 - **Keeps characters the same.** It makes a character sheet first and attaches it to every later picture of that person.
 - **Uses your own pictures.** Give it a photo or an older character sheet and Claude uploads it to Flow as a reference, with no file window and without touching your clipboard.
 - **Works side by side.** It sends orders without waiting for each one. In our test, four pictures took about a minute.
-- **No Save window.** It collects the full-size pictures through the open page, about six at a time.
+- **No Save window.** It collects the full-size pictures through the open page, four to six at a time.
 - **Checks before it spends.** A quick page check stops if pictures cost credits, the wrong model or shape is chosen, or a robot check appears.
+- **Learns from its mistakes.** Each run ends with what went wrong and what solved it, kept in [`MISTAKES.md`](MISTAKES.md). It saves that file on your computer and never pushes it.
 - **Copes with a new layout.** Claude reads the buttons live. If a name changes, the check says which, and the skill explains how to relearn only that part.
 
 ## You need
@@ -83,11 +84,12 @@ Claude writes the orders in `flow/orders.json`, opens Flow, asks you to sign in 
 ```bash
 uv run --no-project --with playwright --with pillow python tests/check_flow.py
 uv run --no-project --with playwright --with pillow python tests/check_upload.py
+uv run --no-project --with playwright --with pillow python tests/check_tools.py
 ```
-These run the page check and the upload step against pretend pages, so they need no account. They use Playwright's headless browser; if you don't have it, run `uvx playwright install chromium-headless-shell` first.
+These run the page check, the upload step and the short page commands against pretend pages, so they need no account. They use Playwright's headless browser; if you don't have it, run `uvx playwright install chromium-headless-shell` first.
 
 ## Contributing
-Flow changes often. If the check reports `FLOW CHANGED`, a pull request that corrects `flow-page.json` helps everyone.
+Flow changes often. If the check reports `FLOW CHANGED`, a pull request that corrects `flow-page.json` helps everyone. So does a new row for `MISTAKES.md`; keep names, clients and links out of it.
 
 ## License
 [MIT](LICENSE). This is an unofficial project, not made or endorsed by Google or Anthropic.

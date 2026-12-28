@@ -14,6 +14,11 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 - **Characters first:** one sheet per person, a few poses side by side, flat pale background. Repeat the person's age, hair and clothes in every later prompt and attach the sheet.
 - **`ref`** is needed on every order that others attach. Say what the picture shows and what to copy, never "the first picture": attachments have no fixed order.
 - Leave writing out of pictures and add it later in the edit.
+- **Say these in the FIRST order,** because they caused most redos:
+  - A face or feeling that must read at a glance: how big it is ("the face fills more than half of the picture's height") and how strong ("mouth wide open").
+  - The exact number of people or things, and "nothing else".
+  - Room for something added later: "the top half is completely empty sky".
+  - A picture to cut out: plain light grey background, no shadow, whole subject inside the frame, solid parts with no gaps.
 
 `flow.py plan <folder>` prints what is missing, in waves, each prompt as one JSON string.
 
@@ -23,17 +28,28 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 3. Make a new project. Leave the user's other projects alone.
 
 ## 3. Settings and page check
-1. Click "Settings trigger" and choose Image, the shape, the model, the thinking level and x1. The defaults here are Nano Banana 2.1 and Medium. For another choice, change `model` and `chosen` in `flow-page.json`.
-2. **With the panel still open,** run the script printed by `flow.py check 16:9` (the shape in use) with `javascript_tool`. It makes nothing.
-   - `FLOW OK`: press Escape until the panel closes, then send.
+1. Run the script printed by `flow.py tools` with `javascript_tool`, once. It answers `FLOW TOOLS READY` and makes the short commands below work until the page is reloaded.
+2. Click "Settings trigger" and choose Image, the shape, the model, the thinking level and x1. The defaults here are Nano Banana 2.1 and Medium. For another choice, change `model` and `chosen` in `flow-page.json`.
+   - **To change the shape:** `find` "Aspect ratio" and click it, `find` the new shape (such as "4:3") and click it, then wait 1 second. By handle, because a click beside the panel closes it.
+3. **With the panel still open,** run `await __flow.check('16:9')` (the shape in use). It makes nothing.
+   - `FLOW OK`: press Escape until the panel closes, then send. A "low credits" notice is fine while the check says 0 credits.
    - `FLOW CHANGED`: send nothing yet. A choice that is not selected: select it and check again. Anything else: "When Flow changes" below.
    - `FLOW STOP`: a cost, a robot check or a warning. Stop and tell the user.
-3. Check again at each change of shape, and after the first picture of a new project, since only then can it test collecting.
+4. Check again at each change of shape, and after the first picture of a new project, since only then can it test collecting.
 
 ## 4. Send
-- For each order: `form_input` the whole prompt into the box "What do you want to create?", then click "Start generation". Don't wait between orders of one wave; put several in one `browser_batch`, about 4 seconds apart.
-- **References:** Cmd-click (Ctrl-click on Windows) the finished picture on the page. A small copy must show in the prompt box before you fill in the prompt.
-- **Click by handle (`ref_...`), never by screen position.** Handles change after clearing, attaching or resizing, so find them again right before each click.
+**Click by handle (`ref_...`), never by screen position.** Test the hardest picture first, then send the rest.
+
+**Orders with no reference:** several in one `browser_batch`. For each: `form_input` the whole prompt into "What do you want to create?", **wait 2 seconds**, click "Start generation", wait 2 seconds. The box grows after typing and moves the button, so a click made too soon is lost. Don't wait for one picture before sending the next.
+
+**Orders with a reference, one at a time:**
+1. `find` the picture, the prompt box and "Start generation" again. Handles go stale whenever a new picture appears.
+2. `scroll_to` the picture, wait 1 second, then Cmd-click it (Ctrl-click on Windows).
+3. `find` the prompt box again, because attaching rebuilds it. Fill in the prompt and wait 2 seconds.
+4. Run `__flow.attached(1)` (or the number the order needs) in the same batch, right before Start. It stops the batch when the number is wrong. If it says 0, the click only moved the focus: Cmd-click the picture once more and count again.
+5. Click "Start generation".
+
+**Never reload the page to clear a reference:** it clears by itself after sending. A reload hides pictures still being made, and they get ordered twice. **Before ordering any picture again,** wait 15 seconds and run `__flow.list()`.
 
 ### A reference from the user's computer
 For a picture that is not in the Flow project yet, such as a sheet made earlier or a photo the user gave you. It goes to the user's Google account, so upload only what they asked for.
@@ -45,13 +61,21 @@ For a picture that is not in the Flow project yet, such as a sheet made earlier 
 One picture at a time: run the script again before each click on Upload. No `flow-upload-field`: stop and tell the user a file window may be open and needs Cancel. Never paste through the user's clipboard, because that wipes what they copied. If Flow asks the user to accept terms or confirm rights, that answer is theirs.
 
 ## 5. Collect
-1. List what is there: `[...document.querySelectorAll('img[data-media-id]')].map(i=>i.dataset.mediaId.slice(0,8)+' '+i.closest('[role=group]')?.getAttribute('aria-label'))`. Look at the page to match each one to its order.
-2. Run the script printed by `flow.py js` (or `flow.py js ID ID` for some) with `javascript_tool`, alone in its message. The answer is too long to show, so Claude Code saves it to a file and names it. About 6 pictures fit at once.
+1. Run `__flow.list()`. Look at the page to match each one to its order.
+2. Run `await __flow.pics('ID','ID')` with `javascript_tool`, alone in its message: 4 square pictures at a time, or 5 tall or wide ones. The answer is too long to show, so Claude Code saves it to a file and names it. That "exceeds maximum" message is success; don't open the file.
 3. In the next message: `flow.py file <folder> 01-baker-sheet=0830a5bf ... --from <that file>`. It refuses cut-off files, wrong shapes and small previews, files the rest in `flow/results/`, keeps old versions, and makes `sheet.jpg`.
-4. Avoid Flow's own Download button: it can ask the user to click Save for each picture. The right-click Copy gives lower quality.
+4. **Close the tab only after `flow.py file` says `still missing: nothing`,** never in the same message.
+5. Avoid Flow's own Download button: it can ask the user to click Save for each picture. The right-click Copy gives lower quality.
 
 ## 6. Look, then repair
-Look at every picture against its order: number of people, hands, true sizes, stray writing, the same face and clothes as the sheet. To redo one, reword the order first (the same words repeat the same fault), then `flow.py plan <folder> --redo ID`. Close the tab when done.
+Look at every picture against its order: number of people, hands, true sizes, stray writing, the same face and clothes as the sheet. To redo one, reword the order first (the same words repeat the same fault), then `flow.py plan <folder> --redo ID`. For one small fault in a good picture, attach that picture and order "Edit the attached picture. Change only this: ...".
+
+## 7. Report the mistakes, every run
+Before you finish, look back at the run: a lost click, a wrong attachment, a picture ordered twice, a redo, a step here that was wrong or missing.
+1. Record each new one: `flow.py mistake "what went wrong" "what solved it"`. Read `MISTAKES.md` first and don't repeat a row. The file is **public**: no names, clients, projects, folders or links.
+2. It commits by itself only where the owner turned that on (`git config --local flowpicturemaker.autocommit true`). It never pushes.
+3. Tell the user in your last message what went wrong and what solved it, or "no mistakes this run".
+4. A fix that has worked goes into the steps above; then change its row from Open to Fixed.
 
 ## Limits you keep
 - A robot check, a warning about unusual activity, or a request to pay: stop and tell the user. Never try to get past it.
@@ -63,6 +87,6 @@ You read the buttons live, so a moved or restyled button needs nothing. Relearn 
 1. Read the page and find what replaced it. Never guess at a button that could spend credits, share, publish or delete.
 2. Correct `flow-page.json` and its `checked` date, and any step here that works differently. If the chosen model is gone, ask the user which to use.
 3. Make **one** picture, collect it and look at it. Only then send the rest.
-4. Run `tests/check_flow.py` and `tests/check_upload.py`; their pretend pages may need the new names. Tell the user in one line what changed.
+4. Run the three scripts in `tests/`; their pretend pages may need the new names. Tell the user in one line what changed.
 
 Still not working after two honest tries: stop and tell the user.

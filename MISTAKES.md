@@ -1,0 +1,15 @@
+# Mistakes
+What went wrong in real runs, and what solved it. `flow.py mistake` adds a row. **Fixed** means the steps in `SKILL.md` now cover it. This file is public: no names, clients, projects, folders or links.
+
+| When | What went wrong | What solved it | Status |
+|---|---|---|---|
+| 2026-12-26 | Start was clicked while the prompt box was still growing, so 2 of 5 orders were never sent | Wait 2 seconds between typing and Start | Fixed |
+| 2026-12-26 | The first Cmd-click after typing only moved the focus, so no reference was attached | Attach first, then type, and count the attached pictures before Start | Fixed |
+| 2026-12-26 | Handles went stale after a new picture appeared or a reference was attached | Find them again before each order with a reference | Fixed |
+| 2026-12-26 | The page was reloaded to clear a reference, a picture still being made looked lost, and it was made twice. It happened again on 2026-12-28 | Never reload: the reference clears by itself after sending. Wait and list again before ordering again | Fixed |
+| 2026-12-26 | 14 pictures were collected at once and only 4 came; the tab was closed with one still missing | 4 square or 5 tall or wide at a time; close the tab only after "still missing: nothing" | Fixed |
+| 2026-12-26 | A click by screen position closed the settings panel | Exact steps for changing the shape, by handle | Fixed |
+| 2026-12-26 | 12 people were drawn instead of 9 | State the exact number and "nothing else" in the first order | Fixed |
+| 2026-12-28 | Faces were too small or weak to read, about 6 redos over three runs | Give the size and strength of the face in the first order | Fixed |
+| 2026-12-28 | No empty space was left for something added later | "The top half is completely empty sky" | Fixed |
+| 2026-12-28 | Long page scripts were retyped every run, sometimes without part of the check | `flow.py tools`, run once, gives short commands | Fixed |
