@@ -47,7 +47,7 @@ This skill also uses your Claude plan while it works. Extensions differ, so chec
 - **Works side by side.** It sends orders without waiting for each one. In our test, four pictures took about a minute.
 - **No Save window.** It collects the full-size pictures through the open page, four to six at a time.
 - **Checks before it spends.** A quick page check stops if pictures cost credits, the wrong model or shape is chosen, or a robot check appears.
-- **Learns from its mistakes.** Each run ends with what went wrong and what solved it, kept in [`MISTAKES.md`](MISTAKES.md). It saves that file on your computer and never pushes it.
+- **Improves itself.** It notes trouble while it works, such as a wrong attachment, a reload or a redo, and Claude can't finish until the run is reviewed. If you turn self-patching on, Claude also corrects the skill, and the change is kept only when every test passes. The safety limits can't be patched away. What it learned is in [`MISTAKES.md`](MISTAKES.md).
 - **Copes with a new layout.** Claude reads the buttons live. If a name changes, the check says which, and the skill explains how to relearn only that part.
 
 ## You need
@@ -60,6 +60,14 @@ This skill also uses your Claude plan while it works. Extensions differ, so chec
 git clone https://github.com/josephfugata/flow-picture-maker ~/.claude/skills/flow-picture-maker
 ```
 Start a new Claude Code session. To update later, run `git pull` in that folder.
+
+The skill brings one small hook, [`learn.py`](learn.py). It runs only in sessions that use the skill, and holds a session at most three times until the picture run is reviewed.
+
+**Let it patch itself (off by default):**
+```bash
+git -C ~/.claude/skills/flow-picture-maker config --local flowpicturemaker.autocommit true
+```
+Each tested patch becomes a commit in your copy. Nothing is ever pushed. Your copy then differs from this one, so a later `git pull` may need a merge.
 
 ## Use
 Tell Claude what you want, for example:
@@ -85,8 +93,9 @@ Claude writes the orders in `flow/orders.json`, opens Flow, asks you to sign in 
 uv run --no-project --with playwright --with pillow python tests/check_flow.py
 uv run --no-project --with playwright --with pillow python tests/check_upload.py
 uv run --no-project --with playwright --with pillow python tests/check_tools.py
+uv run --no-project --with playwright --with pillow python tests/check_learn.py
 ```
-These run the page check, the upload step and the short page commands against pretend pages, so they need no account. They use Playwright's headless browser; if you don't have it, run `uvx playwright install chromium-headless-shell` first.
+These run the page check, the upload step and the short page commands against pretend pages, and the self-patching in a throwaway copy, so they need no account. They use Playwright's headless browser; if you don't have it, run `uvx playwright install chromium-headless-shell` first.
 
 ## Contributing
 Flow changes often. If the check reports `FLOW CHANGED`, a pull request that corrects `flow-page.json` helps everyone. So does a new row for `MISTAKES.md`; keep names, clients and links out of it.

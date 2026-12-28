@@ -1,8 +1,9 @@
-"""The short page commands on a pretend page, and the mistake log in a throwaway copy of the repo.
+"""The short page commands on a pretend page, and the trouble the page notes by itself.
 Run: uv run --no-project --with playwright --with pillow python tests/check_tools.py"""
-import glob,io,pathlib,shutil,subprocess,sys,tempfile
+import glob,io,os,pathlib,subprocess,sys
 from PIL import Image
 from playwright.sync_api import sync_playwright
+os.environ.pop('CLAUDE_CODE_SESSION_ID',None) # a test is not a picture run
 H=pathlib.Path(__file__).resolve().parent.parent; bad=0
 def say(good,name,got=''): global bad; bad+=not good; print('ok  ' if good else 'BAD ',name,'->',str(got).strip()[:120])
 def run(f,*a): return subprocess.run(['uv','run','-q','--script',str(f),*a],capture_output=True,text=True)
@@ -26,15 +27,8 @@ with sync_playwright() as p:
             except Exception as e: return str(e)
         say('Do not send' in guard(1),'stops when none is attached',guard(1))
         pg.evaluate("()=>{const i=new Image();i.alt='Ingredient image';document.body.append(i)}"); say(guard(1)=='attached: 1','passes with one attached',guard(1)); say('Do not send' in guard(2),'stops when one is missing',guard(2))
+        got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG attached 0 pictures instead of 1, attached 1 pictures instead of 2' in got,'trouble goes along with the pictures',got[-90:])
+        got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG' not in got,'and only once',got[-40:])
+        pg.reload(); pg.evaluate(run(H/'flow.py','tools').stdout); got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG the page was reloaded' in got,'a reload is noted',got[-60:])
     finally: b.close()
-with tempfile.TemporaryDirectory() as d:
-    d=pathlib.Path(d); git=lambda *a:subprocess.run(['git','-C',str(d),*a],capture_output=True,text=True).stdout.strip()
-    for f in ('flow.py','flow-page.json','flow-check.js','flow-upload.js','MISTAKES.md'): shutil.copy(H/f,d)
-    git('init','-q'); git('config','user.name','t'); git('config','user.email','t@example.com'); git('config','commit.gpgsign','false'); git('add','-A'); git('commit','-qm','start'); F=d/'flow.py'; log=lambda:(d/'MISTAKES.md').read_text()
-    r=run(F,'mistake','first thing','fixed so'); say('auto-commit is off' in r.stdout and git('rev-list','--count','HEAD')=='1' and '| first thing | fixed so | Open |' in log(),'off by default: saved, not committed',r.stdout)
-    git('config','--local','flowpicturemaker.autocommit','true'); (d/'other.txt').write_text('x'); git('add','other.txt')
-    r=run(F,'mistake','second | thing','fixed so'); say('committed, not pushed' in r.stdout and git('show','--name-only','--format=','HEAD')=='MISTAKES.md' and 'other.txt' in git('diff','--cached','--name-only'),'commits that file only',r.stdout)
-    n=git('rev-list','--count','HEAD'); r=run(F,'mistake','second / thing','again'); say('already' in r.stdout and git('rev-list','--count','HEAD')==n,'same row is not added twice',r.stdout)
-    before=log()
-    for x in ('see /Users/bob/film','see ~/film','mail bob@example.com','at https://example.com/x'): r=run(F,'mistake',x,'y'); say(r.returncode==1 and 'NOT SAVED' in r.stderr and log()==before,'private detail refused: '+x,r.stderr)
 print('PASS' if not bad else f'FAIL: {bad}'); sys.exit(bool(bad))

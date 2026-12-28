@@ -13,11 +13,13 @@
   flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
   flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script
                                              (without --from it looks in Downloads, for pictures saved by hand)
-  flow.py mistake "WHAT WENT WRONG" "WHAT SOLVED IT"   adds a row to MISTAKES.md, and commits it where auto-commit is turned on
+  flow.py mistake "WHAT" "FIX" [--patched]   records a mistake; with --patched it first tests your change to this skill, then commits both together
+  flow.py done [--known "WHY"]               closes the run; refuses while trouble it noted by itself is not answered
 
 FOLDER holds flow/orders.json. MEDIA is the first 8 characters of the picture's data-media-id on the Flow page."""
-import argparse,base64,datetime,io,json,os,pathlib,re,subprocess,sys,time
+import argparse,base64,datetime,io,json,os,pathlib,re,sys,time
 from PIL import Image,ImageDraw,ImageOps
+import learn
 
 HERE=pathlib.Path(__file__).resolve().parent
 PAGE=json.loads(pathlib.Path(os.environ.get('FLOW_PAGE') or HERE/'flow-page.json').read_text(encoding='utf-8'))
@@ -73,10 +75,11 @@ return out.join('\\n')+'\\nFLOWEND '+out.length+' LEFT '+left.join(' ')+' BAD '+
 
 def unpack(path):
     t=pathlib.Path(path).read_text(encoding='utf-8'); end=re.search(r'FLOWEND (\d+) LEFT ([\w ]*?) BAD ([\w: ]*)',t)
-    if not end: sys.exit('that file is cut short. Collect again, fewer at a time.')
+    if not end: learn.begin('an answer was cut short: too many pictures collected at once'); sys.exit('that file is cut short. Collect again, fewer at a time.')
+    if page:=re.search(r'FLOWLOG ([\w ,.:%-]+)',t): learn.begin(*(x.strip() for x in page[1].split(',')))
     pics={m:base64.b64decode(b) for m,b in re.findall(r'FLOWPIC (\w{8}) data:image/\w+;base64,([A-Za-z0-9+/=]+)',t)}
     if end[2].strip(): print('  still to collect:',end[2])
-    if end[3].strip(): print('  the page would not give:',end[3])
+    if end[3].strip(): learn.begin('the page would not give a picture'); print('  the page would not give:',end[3])
     if int(end[1])!=len(pics): sys.exit(f'{end[1]} pictures asked for, {len(pics)} came. Collect again.')
     return pics
 
@@ -85,43 +88,31 @@ def file(orders,results,pairs,source):
     for i,m in pairs:
         if pics is not None: found=[pics[m]] if m in pics else []
         else: found=[f.read_bytes() for f in DOWNLOADS.glob(f'*_{m}*.*') if f.suffix.lower() in ('.jpg','.jpeg','.png','.webp')] if len(m)==8 else []
-        if len(found)!=1: wrong+=1; print(f'  NOT FILED {i}: {len(found)} pictures match {m}'); continue
+        if len(found)!=1: wrong+=1; learn.begin('a picture was not found when filing'); print(f'  NOT FILED {i}: {len(found)} pictures match {m}'); continue
         im=Image.open(io.BytesIO(found[0])); im.load(); w,h=im.size; a,b=map(int,by[i]['size'].split(':'))
-        if abs(w/h/(a/b)-1)>.05: wrong+=1; print(f"  NOT FILED {i}: {w}x{h} is not {by[i]['size']}"); continue
-        if w*h<PAGE['min_pixels']: wrong+=1; print(f'  NOT FILED {i}: only {w}x{h}, a small preview and not the full picture'); continue
+        if abs(w/h/(a/b)-1)>.05: wrong+=1; learn.begin(f"a picture came out {w}x{h}, not {by[i]['size']}"); print(f"  NOT FILED {i}: {w}x{h} is not {by[i]['size']}"); continue
+        if w*h<PAGE['min_pixels']: wrong+=1; learn.begin('only a small preview was collected'); print(f'  NOT FILED {i}: only {w}x{h}, a small preview and not the full picture'); continue
         results.mkdir(parents=True,exist_ok=True)
         if old:=existing(results,i): (results/'old').mkdir(exist_ok=True); old.replace(results/'old'/f'{old.stem}-{int(time.time()*1000)}{old.suffix}')
         (results/f"{i}.{im.format.lower().replace('jpeg','jpg')}").write_bytes(found[0]); print(f'  filed {i}  {w}x{h}')
         made[i]=dict(size=f'{w}x{h}',media=m,filed=datetime.datetime.now().astimezone().isoformat(timespec='minutes')); log.write_text(json.dumps(made,indent=1),encoding='utf-8')
-    contact_sheet(results,orders); print('still missing:',', '.join(o['id'] for o in orders if not existing(results,o['id'])) or 'nothing'); return wrong
+    contact_sheet(results,orders); print('still missing:',', '.join(o['id'] for o in orders if not existing(results,o['id'])) or 'nothing')
+    print('NEXT, before you finish: look at every picture, then step 7 of SKILL.md (improve the skill, then `flow.py done`)'); return wrong
 
 def check_script(size): return (HERE/'flow-check.js').read_text(encoding='utf-8').replace('__PAGE__',json.dumps(PAGE)).replace('__SIZE__',size).strip().rstrip(';')
 def collect_script(want): return COLLECT.replace('__WANT__',want).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__FULL__',json.dumps(PAGE['full']))
 
 # The same check and collect scripts, kept on the page under short names.
 TOOLS='''(()=>{const count=()=>document.querySelectorAll(__ATTACHED__).length;
-window.__flow={check:S=>__CHECK__,
-pics:(...W)=>__COLLECT__,
-attached:n=>{const c=count(); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
+const log=x=>{const k='__flowlog',a=JSON.parse(sessionStorage.getItem(k)||'[]'); if(x&&!a.includes(x)) a.push(x); sessionStorage.setItem(k,JSON.stringify(x===null?[]:a)); return a};
+if(sessionStorage.getItem('__flowpage')===location.pathname) log('the page was reloaded during the run'); sessionStorage.setItem('__flowpage',location.pathname);
+window.__flow={check:async S=>{const r=await __CHECK__; if(/STOP|found |collecting/.test(r)) log('page check: '+r.replace(/[^\\w .:%-]/g,' ').slice(0,110)); return r},
+pics:async(...W)=>{const r=await __COLLECT__, a=log(); log(null); return r+(a.length?'\\nFLOWLOG '+a.join(', '):'')},
+attached:n=>{const c=count(); if(c!==n) log('attached '+c+' pictures instead of '+n); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
 making:()=>[...document.querySelectorAll('[role=group]')].filter(g=>!g.querySelector(__PICTURE__)).map(g=>[(g.innerText||'').match(/\\d+%|Queued|Failed/i)?.[0],(g.getAttribute('aria-label')||'').slice(0,60)]).filter(x=>x[0]).map(x=>'NOT DONE YET '+x.join(' ')+'\\n').join(''),
 list:()=>window.__flow.making()+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+'\\nattached: '+count()};
 return 'FLOW TOOLS READY'})()'''
 def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture']))
-
-PRIVATE=((r'(/Users/|/home/|[A-Za-z]:\\|~/)','a folder on this computer'),(r'[\w.+-]+@[\w-]+\.\w+','an email address'),(r'https?://','a link'))
-def mistake(what,fix):
-    """One row in MISTAKES.md. The repo is public, so rows stay general; the commit holds that file only and never pushes."""
-    what,fix=(' '.join(x.split()).replace('|','/') for x in (what,fix)); log=HERE/'MISTAKES.md'
-    if not what or not fix: sys.exit('say what went wrong and what solved it ("not solved yet" is fine)')
-    for pattern,name in PRIVATE:
-        if re.search(pattern,what+' '+fix): sys.exit(f'NOT SAVED: this holds {name}. The file is public: write it without names, clients, projects, folders or links.')
-    text=log.read_text(encoding='utf-8')
-    if f'| {what} |' in text: print('already in MISTAKES.md'); return
-    log.write_text(text.rstrip()+f'\n| {datetime.date.today():%Y-%m-%d} | {what} | {fix} | Open |\n',encoding='utf-8'); print('added to',log)
-    git=lambda *a:subprocess.run(['git','-C',str(HERE),*a],capture_output=True,text=True)
-    if git('config','--local','flowpicturemaker.autocommit').stdout.strip()!='true': print('not committed: auto-commit is off in this copy'); return
-    r=git('commit','-q','-m','Mistake: '+what[:60],'--only','--','MISTAKES.md'); print('committed, not pushed' if r.returncode==0 else 'NOT COMMITTED: '+(r.stderr or r.stdout).strip())
-    if r.returncode: sys.exit(1)
 
 UPLOAD_TYPES=('.png','.jpg','.jpeg','.webp','.gif','.heif','.heic') # pictures Flow's own file field accepts
 UPLOAD_MAX=10*1024*1024 # limit of the browser's file_upload tool
@@ -140,20 +131,24 @@ def main():
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); c=p.add_subparsers(dest='what',required=True)
     x=c.add_parser('plan'); x.add_argument('folder'); x.add_argument('--redo',nargs='+',default=[])
     x=c.add_parser('check'); x.add_argument('size',nargs='?',default='')
-    c.add_parser('tools'); x=c.add_parser('mistake'); x.add_argument('wrong'); x.add_argument('fix')
+    c.add_parser('tools'); x=c.add_parser('mistake'); x.add_argument('wrong'); x.add_argument('fix'); x.add_argument('--patched',action='store_true')
+    x=c.add_parser('done'); x.add_argument('--known',default='')
     x=c.add_parser('upload'); x.add_argument('pictures',nargs='+')
     x=c.add_parser('js'); x.add_argument('media',nargs='*')
     x=c.add_parser('file'); x.add_argument('folder'); x.add_argument('pairs',nargs='+'); x.add_argument('--from',dest='source')
     a=p.parse_args(); J=json.dumps
     if a.what=='check': print(check_script(J(a.size))); return
-    if a.what=='tools': print(tools()); return
-    if a.what=='mistake': mistake(a.wrong,a.fix); return
+    if a.what=='tools': learn.begin(); print(tools()); return
+    if a.what=='mistake': learn.mistake(a.wrong,a.fix,a.patched); return
+    if a.what=='done': learn.done(a.known); return
     if a.what=='upload': upload(a.pictures); return
     if a.what=='js': print(collect_script(J([m[:8] for m in a.media]))); return
     folder=pathlib.Path(a.folder).expanduser().resolve(); orders=load(folder); results=folder/'flow/results'; ids={o['id'] for o in orders}
     pairs=[(x.split('=',1)[0],x.split('=',1)[1][:8]) for x in a.pairs if '=' in x] if a.what=='file' else []
     if a.what=='file' and len(pairs)!=len(a.pairs): sys.exit('write each picture as ID=MEDIA')
     if bad:=[i for i in [*getattr(a,'redo',[]),*(i for i,_ in pairs)] if i not in ids]: sys.exit(f'no such order: {bad}')
+    if a.what=='file': learn.begin()
+    elif a.redo: learn.begin('made again: '+', '.join(a.redo))
     if a.what=='plan': plan(orders,results,a.redo)
     else: sys.exit(1 if file(orders,results,pairs,a.source) else 0)
 

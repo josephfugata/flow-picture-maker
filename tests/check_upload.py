@@ -1,8 +1,9 @@
 """Pretend pages that open a file window in different ways: the upload script must keep each one closed, name the field, then let go.
 Run: uv run --no-project --with playwright --with pillow python tests/check_upload.py"""
-import glob,pathlib,subprocess,sys,tempfile
+import glob,pathlib,subprocess,sys,tempfile,os
 from PIL import Image
 from playwright.sync_api import sync_playwright
+os.environ.pop('CLAUDE_CODE_SESSION_ID',None) # a test is not a picture run
 F=pathlib.Path(__file__).resolve().parent.parent/'flow.py'
 MAKE="const i=document.createElement('input');i.type='file';i.multiple=true;i.onchange=()=>document.title='got '+i.files[0].name;"
 PAGES={'field made at the click, on the page (as learned)':MAKE+'document.body.append(i);i.click()','field never put on the page':MAKE+'i.click()',
