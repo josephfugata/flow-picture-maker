@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as d:
     for a in (('init','-q'),('config','user.name','t'),('config','user.email','t@example.com'),('config','commit.gpgsign','false'),('add','-A'),('commit','-qm','start')): git(*a)
     # a run: everything lands in the ledger, nothing is committed or asked
     c,o=flow('ledger'); say(c==0 and 'empty' in o,'starts empty',o)
-    c,o=flow('caught','a lost click','clicked again | in /Users/bob/film'); say(c==0 and o=='','a note is silent',o); flow('caught','a lost click','second time')
+    c,o=flow('caught','a lost click','clicked again | in /Users/bob/film'); say(c==0 and o=='','a note is silent',o); flow('mistake','a lost click','second time') # the old name still works
     (film/'flow/orders.json').write_text(json.dumps(dict(size='16:9',orders=[dict(id='01-a',prompt='p'),dict(id='02-b',prompt='p')])))
     got=film/'got.txt'; end='\\nFLOWEND {} LEFT  BAD '
     got.write_text(f'FLOWPIC aaaaaaaa {pic(1376,768,12)}\\nFLOWPIC bbbbbbbb {pic(1376,768,0,"#050505")}'+end.format(2)+'\\nFLOWLOG the page was reloaded during the run, a reference did not attach after two tries"')

@@ -138,7 +138,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); c=p.add_subparsers(dest='what',required=True)
     x=c.add_parser('plan'); x.add_argument('folder'); x.add_argument('--redo',nargs='+',default=[])
     x=c.add_parser('check'); x.add_argument('size',nargs='?',default='')
-    c.add_parser('tools'); x=c.add_parser('caught'); x.add_argument('wrong'); x.add_argument('detail',nargs='?',default='')
+    c.add_parser('tools'); x=c.add_parser('caught',aliases=['mistake']); x.add_argument('wrong'); x.add_argument('detail',nargs='?',default='')
     x=c.add_parser('ledger'); x.add_argument('--drop',nargs='+',type=int)
     x=c.add_parser('apply'); x.add_argument('wrong'); x.add_argument('fix'); x.add_argument('--covers',nargs='+',type=int,default=[])
     x=c.add_parser('upload'); x.add_argument('pictures',nargs='+')
@@ -147,7 +147,7 @@ def main():
     a=p.parse_args(); J=json.dumps
     if a.what=='check': print(check_script(J(a.size))); return
     if a.what=='tools': print(tools()); return
-    if a.what=='caught': learn.caught(a.wrong,a.detail); return
+    if a.what in ('caught','mistake'): learn.caught(a.wrong,a.detail); return
     if a.what=='ledger': learn.drop(a.drop) if a.drop else learn.show(); return
     if a.what=='apply': learn.apply(a.wrong,a.fix,a.covers); return
     if a.what=='upload': upload(a.pictures); return
