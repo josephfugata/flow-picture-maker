@@ -13,3 +13,4 @@ What went wrong in real runs, and what solved it. `flow.py mistake` adds a row. 
 | 2026-12-28 | Faces were too small or weak to read, about 6 redos over three runs | Give the size and strength of the face in the first order | Fixed |
 | 2026-12-28 | No empty space was left for something added later | "The top half is completely empty sky" | Fixed |
 | 2026-12-28 | Long page scripts were retyped every run, sometimes without part of the check | `flow.py tools`, run once, gives short commands | Fixed |
+| 2026-12-28 | Using the same reference twice in a row: the first Cmd-click attached nothing, because the picture was still highlighted from the last order | Count after the click; if it says 0, Cmd-click once more. No reload needed | Open |
