@@ -47,7 +47,7 @@ This skill also uses your Claude plan while it works. Extensions differ, so chec
 - **Works side by side.** It sends orders without waiting for each one. In our test, four pictures took about a minute.
 - **No Save window.** It collects the full-size pictures through the open page, four to six at a time.
 - **Checks before it spends.** A quick page check stops if pictures cost credits, the wrong model or shape is chosen, or a robot check appears.
-- **Remembers its mistakes, without interrupting you.** Trouble such as a reload, a redo or a wrong shape is added to a small ledger on your computer while Claude works. Nothing waits for it and nothing is sent anywhere. When you want to, you can have Claude turn the list into improvements.
+- **Looks up what worked before.** Before trying a failed step again, Claude checks a list of known fixes, which saves tokens. If you want, your copy can also learn from its own runs; that is off until you ask for it.
 - **Copes with a new layout.** Claude reads the buttons live. If a name changes, the check says which, and the skill explains how to relearn only that part.
 
 ## You need
@@ -72,12 +72,26 @@ To start from a picture you already have:
 
 Claude writes the orders in `flow/orders.json`, opens Flow, asks you to sign in if needed, and puts the results in `flow/results/`. See [`example/flow/orders.json`](example/flow/orders.json) for the format and [`SKILL.md`](SKILL.md) for the full steps.
 
-## Improve it from its mistakes
-The ledger (`ledger.jsonl` in the skill's folder) only collects. When you feel like it, tell Claude:
+## What it needs from you
+Say what you want, then leave it alone. Claude decides the small things, repairs what goes wrong, and tells you at the end what it chose.
+- **Sign in to Google once,** in Claude's own browser. It carries on by itself when you are in. It remembers which account you used, as a fingerprint and not the address, and asks only if a different one shows up. To pick one, name it: "use my work account".
+- **Allow it once.** The first time, Claude Code asks if it may open `flow.google.com` and run `flow.py`. If you trust the skill, choose the option that remembers your answer. The skill never changes these permissions by itself.
+- **It stops for you only** at a robot check or warning, a credit cost, or Google's own terms questions.
 
-> Apply the flow-picture-maker mistakes.
+## Let your copy improve itself (optional)
+**This is off until you ask for it.** Claude mentions it once, after your first finished set of pictures. To use it, say:
 
-Claude shows what was caught and corrects the skill. A change is kept only if every test passes, and the safety limits can't be changed this way. It becomes a commit in your copy, so a later `git pull` may need a merge. Fixes so far are in [`MISTAKES.md`](MISTAKES.md); the steps are in [`APPLY.md`](APPLY.md).
+> Turn on learning for flow-picture-maker.
+
+- **When it is on,** trouble such as a lost click or a redo is noted in `ledger.jsonl` in the skill's folder, with the cause, the fix and how many tries failed. The notes stay on your computer. Nothing is sent to us or anyone else.
+- **To use the notes,** tell Claude "Apply the flow-picture-maker mistakes". It shows you what was caught, then corrects your copy. A change is kept only if every test passes, and the safety limits can't be changed this way.
+- **It never changes itself on its own.** A change is a commit in your copy, so you can undo it. A later `git pull` may need a merge.
+- **To stop,** say "Turn off learning for flow-picture-maker". Delete `ledger.jsonl` to remove the notes.
+
+Fixes so far are in [`MISTAKES.md`](MISTAKES.md); the steps are in [`APPLY.md`](APPLY.md).
+
+## Check it before you install
+Have your agent read [`SECURITY.md`](SECURITY.md) and compare it with the code. It lists everything this skill runs, reads and writes, and the parts that deserve a closer look.
 
 ## Good to know
 - **Tested** on December 26 and 28, 2026, on a Mac, with Nano Banana 2.1 at medium thinking, in 16:9, 9:16 and 1:1. Uploading was tested with two JPEGs of under 1 MB. Other shapes, other picture types, Windows and Linux are not tested yet.
@@ -93,8 +107,9 @@ uv run --no-project --with playwright --with pillow python tests/check_flow.py
 uv run --no-project --with playwright --with pillow python tests/check_upload.py
 uv run --no-project --with playwright --with pillow python tests/check_tools.py
 uv run --no-project --with playwright --with pillow python tests/check_learn.py
+uv run --no-project --with playwright --with pillow python tests/check_safe.py
 ```
-These run the page check, the upload step and the short page commands against pretend pages, and the ledger in a throwaway copy, so they need no account. They use Playwright's headless browser; if you don't have it, run `uvx playwright install chromium-headless-shell` first.
+These run the page check, the upload step and the short page commands against pretend pages, and learning in a throwaway copy, and look for code that has no place here, so they need no account. They use Playwright's headless browser; if you don't have it, run `uvx playwright install chromium-headless-shell` first.
 
 ## Contributing
 Flow changes often. If the check reports `FLOW CHANGED`, a pull request that corrects `flow-page.json` helps everyone. So does a new row for `MISTAKES.md`; keep names, clients and links out of it.

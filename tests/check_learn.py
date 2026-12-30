@@ -15,6 +15,8 @@ with tempfile.TemporaryDirectory() as d:
     def flow(*a): r=subprocess.run(['uv','run','-q','--script',str(d/'flow.py'),*map(str,a)],capture_output=True,text=True,env=env); return r.returncode,r.stdout+r.stderr
     S=d/'SKILL.md'; log=lambda:(d/'MISTAKES.md').read_text(); undo=lambda:(git('reset','-q'),git('checkout','-q','.'),git('clean','-fdq'))
     for a in (('init','-q'),('config','user.name','t'),('config','user.email','t@example.com'),('config','commit.gpgsign','false'),('add','-A'),('commit','-qm','start')): git(*a)
+    c,o=flow('caught','x'); c,o=flow('learning'); say('never told' in o and not (d/'ledger.jsonl').exists(),'off until the user says yes: nothing is written',o)
+    flow('learning','off'); flow('caught','x'); say(not (d/'ledger.jsonl').exists(),'off means off'); c,o=flow('learning','on'); say('on this computer only' in o,'switched on',o)
     # a run: everything lands in the ledger, nothing is committed or asked
     c,o=flow('ledger'); say(c==0 and 'empty' in o,'starts empty',o)
     c,o=flow('caught','a lost click','clicked again | in /Users/bob/film'); say(c==0 and o=='','a note is silent',o); flow('mistake','a lost click','second time') # the old name still works
@@ -31,6 +33,13 @@ with tempfile.TemporaryDirectory() as d:
     c,o=flow('ledger'); want=('1. a lost click | 2x','black bars at its edges','cut short','wrong shape','made again','page was reloaded','did not attach after two tries')
     say(all(w in o for w in want),'the ledger gathers and counts them',o); say(count()==1 and git('status','--porcelain')=='','git sees nothing during runs',git('status','--porcelain'))
     (d/'ledger.jsonl').chmod(0o444); c,o=flow('caught','x'); say(c==0,'a locked ledger does not stop a run',o); (d/'ledger.jsonl').chmod(0o644)
+    c,o=flow('caught','the lamp button did nothing','pressed it by handle','--why','the panel covered it','--tries',3); c,o=flow('ledger'); say(all(w in o for w in ('why: the panel covered it','solved by: pressed it by handle','failed tries: 3')),'cause, fix and tries',o)
+    c,o=flow('known','lamp button'); say('the panel covered it -> pressed it by handle' in o,'known: from this ledger',o); c,o=flow('known','references did not attach'); say(o.count('solved by')<=3 and "Flow's own picker" in o.split('\n- ')[0],'known: the newest fix first, three at most',o)
+    c,o=flow('known','zebra quantum'); say('nothing known' in o,'known: says so when there is nothing',o)
+    got.write_text(f'FLOWPIC aaaaaaaa {a}\\nFLOWPIC bbbbbbbb {a}'+end.format(2)); c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got); say('EXPLAIN' in o and 'caught "a picture had to be made again"' in o and 'MENTION' not in o,'the end of a run asks for causes',o)
+    (d/'learning.txt').unlink(); c,o=flow('file',film,'01-a=aaaaaaaa','--from',got); say('MENTION LEARNING' in o and 'EXPLAIN' not in o,'never told: mentioned',o); c,o=flow('file',film,'01-a=aaaaaaaa','--from',got); say('MENTION' not in o and 'EXPLAIN' not in o,'mentioned only once, and still off',o); c,o=flow('apply','a','b'); say(c and 'learning is off' in o,'off: the skill does not change itself',o); flow('learning','on')
+    for a,want in ((('Bob@example.com',),'FIRST'),(('bob@example.com ',),'SAME'),(('eve@example.com',),'DIFFERENT'),(('bob@example.com',),'SAME'),(('eve@example.com','--use'),'NOW THE USUAL'),(('eve@example.com',),'SAME')): c,o=flow('account',*a); say(o.startswith(want),'account '+' '.join(a),o)
+    say('@' not in (d/'account.txt').read_text(),'the address is not stored')
     # applying
     n=count(); c,o=flow('apply','a','b'); say(c and 'no file was changed' in o,'applying needs a change',o); text=S.read_text()
     def tried(name,change,want):

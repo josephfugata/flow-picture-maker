@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pillow"]
+# dependencies = ["pillow==13.0.0"]
 # ///
 """Helper for making pictures in Google Flow with an AI agent's browser: what to send, a page check, and filing what came back.
 
@@ -13,12 +13,16 @@
   flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
   flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script, or several
                                              (without --from it looks in Downloads, for pictures saved by hand)
-  flow.py caught "WHAT" ["DETAIL"]           adds one line to the ledger on this computer; the tool also adds what it notices by itself
+  flow.py known "WORDS"                      fixes that already worked for a trouble like this; ask before a second try
+  flow.py caught "WHAT" ["FIX"] [--why "CAUSE"] [--tries N]
+                                             adds one line to the ledger on this computer; the tool also adds what it notices by itself
+  flow.py account EMAIL [--use]              is this the Google account used last time? Keeps only a fingerprint of it; --use makes it the usual one
+  flow.py learning [on|off]                  whether trouble is noted at all; off until the user says yes
   flow.py ledger [--drop N ...]              what was caught and not applied yet
   flow.py apply "WHAT" "FIX" [--covers N ...]  later, on request (APPLY.md): tests your change to this skill, commits it and closes those numbers
 
 FOLDER holds flow/orders.json. MEDIA is the first 8 characters of the picture's data-media-id on the Flow page."""
-import argparse,base64,datetime,io,json,os,pathlib,re,sys,time
+import argparse,base64,datetime,hashlib,io,json,os,pathlib,re,sys,time
 from PIL import Image,ImageDraw,ImageOps
 import learn
 
@@ -116,7 +120,11 @@ def file(orders,results,pairs,source):
         if old:=existing(results,i): (results/'old').mkdir(exist_ok=True); old.replace(results/'old'/f'{old.stem}-{int(time.time()*1000)}{old.suffix}')
         (results/f"{i}.{im.format.lower().replace('jpeg','jpg')}").write_bytes(found[0]); print(f'  filed {i}  {w}x{h}')
         made[i]=dict(size=f'{w}x{h}',media=m,filed=datetime.datetime.now().astimezone().isoformat(timespec='minutes')); log.write_text(json.dumps(made,indent=1),encoding='utf-8')
-    contact_sheet(results,orders); print('still missing:',', '.join(o['id'] for o in orders if not existing(results,o['id'])) or 'nothing'); return wrong
+    contact_sheet(results,orders); missing=[o['id'] for o in orders if not existing(results,o['id'])]; print('still missing:',', '.join(missing) or 'nothing')
+    if not missing:
+        if open_:=learn.unexplained(): print('EXPLAIN in one command, only what you know: '+' ; '.join(f'flow.py caught "{w}" "what solved it" --why "the cause" --tries N' for w in open_))
+        if not learn.state(): print('MENTION LEARNING once, as a statement (SKILL.md, step 7)'); learn.SWITCH.write_text('off\n',encoding='utf-8')
+    return wrong
 
 def check_script(size): return (HERE/'flow-check.js').read_text(encoding='utf-8').replace('__PAGE__',json.dumps(PAGE)).replace('__SIZE__',size).strip().rstrip(';')
 def collect_script(want): return COLLECT.replace('__WANT__',want).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__FULL__',json.dumps(PAGE['full'])).replace('__SCROLLER__',SCROLLER)
@@ -125,11 +133,15 @@ def collect_script(want): return COLLECT.replace('__WANT__',want).replace('__PIC
 TOOLS='''(()=>{const count=()=>document.querySelectorAll(__ATTACHED__).length;
 const log=x=>{const k='__flowlog',a=JSON.parse(sessionStorage.getItem(k)||'[]'); if(x&&!a.includes(x)) a.push(x); sessionStorage.setItem(k,JSON.stringify(x===null?[]:a)); return a};
 if(sessionStorage.getItem('__flowpage')===location.pathname) log('the page was reloaded during the run'); sessionStorage.setItem('__flowpage',location.pathname);
-let miss=0; const failed=[];
-window.__flow={check:async S=>{const r=await __CHECK__; if(/STOP|found |collecting/.test(r)) log('page check: '+r.replace(/[^\\w .:%-]/g,' ').slice(0,110)); return r},
+let miss=0, passed=false; const failed=[];
+const guard=()=>{const no=x=>{passed=false; throw new Error('FLOW STOP: '+x+'. Do not send')}, t=document.body.innerText, c=t.match(new RegExp(__CREDITS__));
+ if([...document.querySelectorAll('iframe')].some(f=>/captcha|challenge/i.test(f.src+f.title)&&!/\\/anchor\\?/.test(f.src)&&f.offsetHeight>100&&getComputedStyle(f).visibility!=='hidden')) no('a robot check is on the page');
+ if(/unusual activity|I.m not a robot/i.test(t)) no('Flow warns about unusual activity'); if(c&&c[1]!=='0') no('a picture now costs '+c[1]+' credits');
+ if(!passed) no('the page check has not passed yet, run __flow.check first')};
+window.__flow={check:async S=>{const r=await __CHECK__; passed=r.startsWith('FLOW OK'); if(/STOP|found |collecting/.test(r)) log('page check: '+r.replace(/[^\\w .:%-]/g,' ').slice(0,110)); return r},
 pics:async(...W)=>{const r=await __COLLECT__, a=log(); log(null); return r+(a.length?'\\nFLOWLOG '+a.join(', '):'')},
-attached:n=>{const c=count(); miss=c===n?0:miss+1; if(miss>1) log('a reference did not attach after two tries'); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
-attach:async name=>{const S=ms=>new Promise(r=>setTimeout(r,ms)), vis=e=>e.getClientRects().length>0, was=count(), stop=x=>{throw new Error(x+'. Do not send')};
+attached:n=>{guard(); const c=count(); miss=c===n?0:miss+1; if(miss>1) log('a reference did not attach after two tries'); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
+attach:async name=>{guard(); const S=ms=>new Promise(r=>setTimeout(r,ms)), vis=e=>e.getClientRects().length>0, was=count(), stop=x=>{throw new Error(x+'. Do not send')};
  const box=()=>{const b=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__BOX__&&vis(e)); return (b?.value||b?.innerText||'').trim().length}, typed=box();
  const open=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__INGREDIENTS__&&vis(e)); if(!open) stop('attach: no button "'+__INGREDIENTS__+'"'); open.click();
  let o=[]; for(let k=0;k<15&&!o.length;k++){await S(700); o=[...document.querySelectorAll('[role=option]')].filter(e=>vis(e)&&(e.innerText||'').includes(name))}
@@ -139,7 +151,7 @@ attach:async name=>{const S=ms=>new Promise(r=>setTimeout(r,ms)), vis=e=>e.getCl
 making:()=>[...document.querySelectorAll('[role=group]')].filter(g=>!g.querySelector(__PICTURE__)).map(g=>[(g.innerText||'').match(/\\d+%|Queued|Failed/i)?.[0],(g.getAttribute('aria-label')||'').slice(0,60)]).filter(x=>x[0]).map(([s,l])=>{if(!/failed/i.test(s)) return 'NOT DONE YET '+s+' '+l+'\\n'; if(!failed.includes(l)){failed.push(l); log('Flow refused or failed a picture: '+l.replace(/[^\\w .-]/g,' '))} return 'FAILED, will not come '+l+'\\n'}).join(''),
 list:()=>window.__flow.making()+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+((b=>b&&b.scrollHeight>b.clientHeight+300)(__SCROLLER__)?'\\nmore may be further down the page':'')+'\\nattached: '+count()};
 return 'FLOW TOOLS READY'})()'''
-def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__BOX__',json.dumps(PAGE['box'])).replace('__INGREDIENTS__',json.dumps(PAGE['ingredients'])).replace('__ADD__',json.dumps(PAGE['add'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
+def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CREDITS__',json.dumps(PAGE['credits'])).replace('__BOX__',json.dumps(PAGE['box'])).replace('__INGREDIENTS__',json.dumps(PAGE['ingredients'])).replace('__ADD__',json.dumps(PAGE['add'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
 
 UPLOAD_TYPES=('.png','.jpg','.jpeg','.webp','.gif','.heif','.heic') # pictures Flow's own file field accepts
 UPLOAD_MAX=10*1024*1024 # limit of the browser's file_upload tool
@@ -153,12 +165,20 @@ def upload(paths):
     if wrong: sys.exit(1)
     print('\nRun this before EACH click on Upload, one picture at a time:\n'+(HERE/'flow-upload.js').read_text(encoding='utf-8').strip())
 
+def account(email,use):
+    """Remembers which Google account is the usual one by a fingerprint, so the address itself is never stored."""
+    f=HERE/'account.txt'; new=hashlib.sha256(email.strip().lower().encode()).hexdigest()[:16]; old=f.read_text(encoding='utf-8').strip() if f.exists() else ''
+    if use or not old: f.write_text(new+'\n',encoding='utf-8')
+    print('SAME ACCOUNT: go on' if old==new else 'NOW THE USUAL ACCOUNT: go on' if use else 'DIFFERENT ACCOUNT from last time: see SKILL.md, step 2' if old else 'FIRST ACCOUNT: go on, and name it in your last message')
+
 def main():
     for s in (sys.stdout,sys.stderr): s.reconfigure(encoding='utf-8')
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter); c=p.add_subparsers(dest='what',required=True)
     x=c.add_parser('plan'); x.add_argument('folder'); x.add_argument('--redo',nargs='+',default=[])
     x=c.add_parser('check'); x.add_argument('size',nargs='?',default='')
-    c.add_parser('tools'); x=c.add_parser('caught',aliases=['mistake']); x.add_argument('wrong'); x.add_argument('detail',nargs='?',default='')
+    c.add_parser('tools'); x=c.add_parser('caught',aliases=['mistake']); x.add_argument('wrong'); x.add_argument('fix',nargs='?',default=''); x.add_argument('--why',default=''); x.add_argument('--tries',type=int,default=0)
+    x=c.add_parser('known'); x.add_argument('words',nargs='+'); x=c.add_parser('learning'); x.add_argument('to',nargs='?',choices=('on','off'))
+    x=c.add_parser('account'); x.add_argument('email'); x.add_argument('--use',action='store_true')
     x=c.add_parser('ledger'); x.add_argument('--drop',nargs='+',type=int)
     x=c.add_parser('apply'); x.add_argument('wrong'); x.add_argument('fix'); x.add_argument('--covers',nargs='+',type=int,default=[])
     x=c.add_parser('upload'); x.add_argument('pictures',nargs='+')
@@ -167,7 +187,10 @@ def main():
     a=p.parse_args(); J=json.dumps
     if a.what=='check': print(check_script(J(a.size))); return
     if a.what=='tools': print(tools()); return
-    if a.what in ('caught','mistake'): learn.caught(a.wrong,a.detail); return
+    if a.what in ('caught','mistake'): learn.caught(a.wrong,fix=a.fix,why=a.why,tries=a.tries); return
+    if a.what=='known': learn.known(' '.join(a.words)); return
+    if a.what=='account': account(a.email,a.use); return
+    if a.what=='learning': learn.switch(a.to); return
     if a.what=='ledger': learn.drop(a.drop) if a.drop else learn.show(); return
     if a.what=='apply': learn.apply(a.wrong,a.fix,a.covers); return
     if a.what=='upload': upload(a.pictures); return

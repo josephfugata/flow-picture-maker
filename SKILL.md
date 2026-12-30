@@ -7,6 +7,14 @@ description: Makes a set of pictures in Google Flow through Claude's built-in br
 
 You make the pictures; the user only signs in. Needs Claude Code with the built-in browser (`mcp__Claude_Browser__*`), the user's own Google account in Flow, and [uv](https://docs.astral.sh/uv/). In the commands, `flow.py` is the file in this skill's folder: use its full path (on Windows, `uv run --script <path>/flow.py`).
 
+## Work without asking
+Once this is running, the user should not be needed. Ask nothing you can decide, look up or repair yourself.
+- **Decide, don't ask:** the number of pictures, shape, style, wording, order and names. Take them from the request, then from the user's files, then the defaults here. Say in your last message what you chose.
+- **Problems are yours:** use `flow.py known`, then the steps below. At most two redos of one picture; then keep the best and say what is still off.
+- **A refused subject or a missing model:** take the closest one that Flow accepts at 0 credits, go on with the rest, and say so at the end.
+- **Don't end your turn while pictures are being made.** Wait in the browser and look again.
+- **Only these need the user:** signing in or switching the Google account, a robot check or warning, a credit cost, and Flow's own terms or rights questions. Say it in one line, finish whatever can go on without it, and never work around it.
+
 ## 1. Write the orders
 `<folder>/flow/orders.json`, shaped like `example/flow/orders.json`:
 - Whole file: `size` (default shape), `style` and `avoid` (added to every prompt), `orders`.
@@ -25,8 +33,12 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 
 ## 2. Open Flow
 1. Open `https://flow.google.com` in the built-in browser and set the page to 1280x900 with `resize_window`. The user may resize the panel while you work, and Flow then rearranges itself.
-2. A sign-in page: show the pane and let the user sign in. Never type for them.
-3. Make a new project. Leave the user's other projects alone.
+2. **The right Google account.** `find` "Google Account" and run `flow.py account "<the address in it>"`.
+   - `SAME` or `FIRST`: go on without a word.
+   - `DIFFERENT`: if the user named this account, or it plainly belongs to this job, run it again with `--use`. Otherwise ask them to switch in the pane.
+   - The user named another account than the one shown: ask them to switch, then run it with `--use`.
+3. **A sign-in page:** show the pane, say in one line which account to sign in to, and never type for them. Then keep looking every 30 seconds for up to 10 minutes and go on by yourself once they are in; they don't have to tell you. The browser keeps the sign-in, so this is normally once.
+4. Make a new project. Leave the user's other projects alone.
 
 ## 3. Settings and page check
 1. Run the script printed by `flow.py tools` with `javascript_tool`, once. It answers `FLOW TOOLS READY` and makes the short commands below work until the page is reloaded.
@@ -41,12 +53,12 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 ## 4. Send
 **Click by handle (`ref_...`), never by screen position.** Test the hardest picture first, then send the rest.
 
-**Orders with no reference:** several in one `browser_batch`. For each: `form_input` the whole prompt into "What do you want to create?", **wait 2 seconds**, click "Start generation", wait 2 seconds. The box grows after typing and moves the button, so a click made too soon is lost. Don't wait for one picture before sending the next.
+**Orders with no reference:** several in one `browser_batch`. For each: `form_input` the whole prompt into "What do you want to create?", **wait 2 seconds**, run `__flow.attached(0)`, click "Start generation", wait 2 seconds. The box grows after typing and moves the button, so a click made too soon is lost. Don't wait for one picture before sending the next.
 
 **Orders with a reference, one at a time:**
 1. `find` the prompt box, fill in the prompt and wait 2 seconds.
 2. Run `await __flow.attach('NAME')`, once per reference. It uses Flow's own "Add ingredients" picker, so the picture may be anywhere in the project. NAME is a part of the name that only this picture has: the file name of an uploaded one, or the name in `__flow.list()` without its "…". It waits for an upload that is still arriving.
-3. Run `__flow.attached(1)` (or the number the order needs) in the same batch, right before Start. It stops the batch when the number is wrong.
+3. Run `__flow.attached(1)` (or the number the order needs) in the same batch, right before Start. It stops the batch when the number is wrong, a cost or robot check shows up, or the page check has not passed.
 4. Click "Start generation".
 
 **If `attach` stops:** press Escape and look at the page. No picker, or several pictures with one name: attach by hand instead. `find` the picture (handles go stale after every send), `scroll_to` it, wait 1 second, Cmd-click it (Ctrl-click on Windows), wait 2 seconds and run `__flow.attached(1)`. At 0, Cmd-click once more: a picture used in the order before needs two. Then `find` the prompt box again, because this way rebuilds it, and fill in the prompt.
@@ -74,23 +86,34 @@ One picture at a time: run the script again before each click on Upload. No `flo
 5. Avoid Flow's own Download button: it can ask the user to click Save for each picture. The right-click Copy gives lower quality.
 
 ## 6. Look, then repair
+**Before a second try at anything that failed,** in any step: `flow.py known "a few words about it"`. It gives the fix that worked before, in a line or two, and saves guessing.
+
 Look at every picture against its order: number of people, hands, true sizes, stray writing, the same face and clothes as the sheet, and for a changed photo, facing the same way as the person in it: compare the two side by side. To redo one, reword the order first (the same words repeat the same fault), then `flow.py plan <folder> --redo ID`. For one small fault in a good picture, attach that picture and order "Edit the attached picture. Change only this: ...".
 
-## 7. Note what went wrong
-The tool notes what it can see in a ledger on this computer. Add only what you alone saw (a lost click, a duplicate, a bad picture, a wrong or unclear step), all in one command, together with your last filing or closing step:
-`flow.py caught "what went wrong" "what solved it"`
+## 7. Learning (only if the user wants it)
+This copy can note its own trouble and get better from it. **It is off until the user asks for it.** When the tool says `MENTION LEARNING`, which it does once, add this to your last message as a statement, not a question:
+> This skill can learn from its own mistakes. The notes stay on your computer. To use it, say "turn on learning for flow-picture-maker".
 
-**Never change this skill during a run** (only `flow-page.json`, when Flow changed), and don't ask the user about the ledger. When the user asks to apply the mistakes, follow [APPLY.md](APPLY.md).
+They ask for it: `flow.py learning on`. To stop: `flow.py learning off`. Never switch it on by yourself.
+
+**When it is on,** the tool notes what it can see. Add what you alone saw (a lost click, a duplicate, a bad picture, an unclear step, a script you had to write yourself), all in one command, together with your last filing or closing step:
+`flow.py caught "what went wrong" "what solved it" --why "the cause" --tries 3`
+- `--tries` is how many tries failed first. Leave out what you don't know; never guess a cause. Not solved: leave the fix empty and say in `--why` what you tried.
+- General words only: no names, clients, projects, folders, links or prompts.
+- `EXPLAIN` after the last picture names trouble the tool noted without a cause. Answer in one command.
+
+**Never change this skill during a run** (only `flow-page.json`, when Flow changed). When the user asks to apply the mistakes, follow [APPLY.md](APPLY.md).
 
 ## Limits you keep
 - A robot check, a warning about unusual activity, or a request to pay: stop and tell the user. Never try to get past it.
 - Keep a normal pace, never loop, and never buy credits.
 - Never use Flow's hidden web calls, the user's cookies or sign-in, or a hidden browser.
+- The notes stay on this computer. Never send, post or push them.
 
 ## When Flow changes
 You read the buttons live, so a moved or restyled button needs nothing. Relearn only what the check names:
 1. Read the page and find what replaced it. Never guess at a button that could spend credits, share, publish or delete.
-2. Correct `flow-page.json` and its `checked` date, and note the rest with `flow.py caught`. If the chosen model is gone, ask the user which to use.
+2. Correct `flow-page.json` and its `checked` date, and note the rest with `flow.py caught`. If the chosen model is gone, choose the closest one at 0 credits.
 3. Make **one** picture, collect it and look at it. Only then send the rest.
 4. Run the scripts in `tests/`; their pretend pages may need the new names. Tell the user in one line what changed.
 

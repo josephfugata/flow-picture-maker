@@ -30,6 +30,11 @@ with sync_playwright() as p:
         got=pg.evaluate('__flow.pics("aaaaaaaa")'); say(got.endswith('FLOWLOG a reference did not attach after two tries'),'trouble goes along with the pictures',got[-90:])
         got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG' not in got,'and only once',got[-40:])
         pg.reload(); pg.evaluate(run(H/'flow.py','tools').stdout); got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG the page was reloaded' in got,'a reload is noted',got[-60:])
+        # the stops hold in code, not only in the steps
+        for name,change,want in (('a cost',"document.querySelector('p').innerText='Generating will use 5 credits'",'costs 5 credits'),('a warning',"document.querySelector('p').innerText='We noticed unusual activity'",'unusual activity'),
+         ('a robot check',"(()=>{document.querySelector('p').innerText='';const f=document.createElement('iframe');f.title='recaptcha challenge';f.height=400;document.body.append(f)})()",'robot check')):
+            pg.goto('https://flow.test/'); pg.evaluate(run(H/'flow.py','tools').stdout); x=guard(0); first='has not passed' in x; pg.evaluate("__flow.check('9:16')"); fine=guard(0)=='attached: 0'; pg.evaluate(change); x=guard(0); say(first and fine and want in x and 'Do not send' in x,'refuses before sending: '+name,x)
+        pg.goto('https://flow.test/'); pg.evaluate(run(H/'flow.py','tools').stdout); pg.evaluate("__flow.check('9:16')")
         # attach by name: a picker that attaches at once, or only after its own button
         def picker(body,second,keeps='true'):
             pg.evaluate('''([body,second,keeps])=>{document.body.innerHTML='<div role=textbox contenteditable aria-label="What do you want to create?">a long prompt</div><button aria-label="Add ingredients to the prompt box" id=o>+</button><div id=p></div>';
