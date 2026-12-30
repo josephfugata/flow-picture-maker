@@ -93,9 +93,13 @@ def unpack(paths):
     return pics,{m:w for m,w in why.items() if m not in pics}
 
 def bars(im):
-    """Plain black strips along both long or both short edges, with a real picture between them."""
-    g=im.convert('L'); w,h=g.size; dark=lambda box:g.crop(box).getextrema()[1]<24
-    return not dark((w//4,h//4,3*w//4,3*h//4)) and (dark((0,0,w,4)) and dark((0,h-4,w,h)) or dark((0,0,4,h)) and dark((w-4,0,w,h)))
+    """Black strips along two opposite edges, as words, or ''. A strip counts only when it ends in a straight line, so a dark room or background is not a bar."""
+    g=im.convert('L')
+    def strip(turn):
+        t=g.rotate(turn,expand=True); w,h=t.size; line=lambda x:t.crop((x,0,x+1,h)); n=0
+        while n<w//3 and line(n).getextrema()[1]<32: n+=1
+        return n if n>=3 and sum(line(n+3).histogram()[40:])>=.4*h else 0
+    left,top,right,bottom=map(strip,(0,90,180,270)); return ' and '.join(x for x in (left and right and f'{left} px left, {right} px right',top and bottom and f'{top} px top, {bottom} px bottom') if x)
 
 def file(orders,results,pairs,source):
     by={o['id']:o for o in orders}; pics,why=unpack(source) if source else (None,{}); log=results/'made.json'; made=json.loads(log.read_text(encoding='utf-8')) if log.exists() else {}; wrong=0
@@ -107,7 +111,7 @@ def file(orders,results,pairs,source):
         im=Image.open(io.BytesIO(found[0])); im.load(); w,h=im.size; a,b=map(int,by[i]['size'].split(':'))
         if abs(w/h/(a/b)-1)>.05: wrong+=1; learn.caught('a picture came out in the wrong shape',f"{w}x{h}, not {by[i]['size']}"); print(f"  NOT FILED {i}: {w}x{h} is not {by[i]['size']}"); continue
         if w*h<PAGE['min_pixels']: wrong+=1; learn.caught('only a small preview was collected',f'{w}x{h}'); print(f'  NOT FILED {i}: only {w}x{h}, a small preview and not the full picture'); continue
-        if bars(im): learn.caught('a picture has black bars at its edges',by[i]['size']); print(f'  LOOK {i}: black bars at the edges. Crop them off before using it')
+        if b:=bars(im): learn.caught('a picture has black bars at its edges',b); print(f'  LOOK {i}: black bars at the edges ({b}). Crop them off before using it')
         results.mkdir(parents=True,exist_ok=True)
         if old:=existing(results,i): (results/'old').mkdir(exist_ok=True); old.replace(results/'old'/f'{old.stem}-{int(time.time()*1000)}{old.suffix}')
         (results/f"{i}.{im.format.lower().replace('jpeg','jpg')}").write_bytes(found[0]); print(f'  filed {i}  {w}x{h}')

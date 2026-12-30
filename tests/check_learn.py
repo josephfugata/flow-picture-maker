@@ -4,6 +4,8 @@ import base64,io,json,os,pathlib,shutil,subprocess,sys,tempfile
 from PIL import Image
 H=pathlib.Path(__file__).resolve().parent.parent; bad=0
 def say(good,name,got=''): global bad; bad+=not good; print('ok  ' if good else 'BAD ',name,'->',' '.join(str(got).split())[:130])
+def room(): # a dark room: nearly black edges that fade into the picture
+    im=Image.new('L',(1376,768)); im.putdata([min(200,max(0,min(x,1375-x,y,767-y)-60)) for y in range(768) for x in range(1376)]); b=io.BytesIO(); im.convert('RGB').save(b,'JPEG'); return 'data:image/jpeg;base64,'+base64.b64encode(b.getvalue()).decode()
 def pic(w,h,bar=0,colour='red'): im=Image.new('RGB',(w,h),'black'); im.paste(Image.new('RGB',(w,h-2*bar),colour),(0,bar)); b=io.BytesIO(); im.save(b,'JPEG'); return 'data:image/jpeg;base64,'+base64.b64encode(b.getvalue()).decode()
 with tempfile.TemporaryDirectory() as d:
     d=pathlib.Path(d)/'skill'; d.mkdir(); (d/'tests').mkdir(); film=d.parent/'film'; (film/'flow').mkdir(parents=True); env={k:v for k,v in os.environ.items() if k!='FLOW_LEDGER'}
@@ -19,7 +21,8 @@ with tempfile.TemporaryDirectory() as d:
     (film/'flow/orders.json').write_text(json.dumps(dict(size='16:9',orders=[dict(id='01-a',prompt='p'),dict(id='02-b',prompt='p')])))
     got=film/'got.txt'; end='\\nFLOWEND {} LEFT  BAD '
     got.write_text(f'FLOWPIC aaaaaaaa {pic(1376,768,12)}\\nFLOWPIC bbbbbbbb {pic(1376,768,0,"#050505")}'+end.format(2)+'\\nFLOWLOG the page was reloaded during the run, a reference did not attach after two tries"')
-    c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got); say(c==0 and 'LOOK 01-a: black bars' in o and 'LOOK 02-b' not in o,'black bars seen, a dark picture is not',o)
+    c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got); say(c==0 and 'LOOK 01-a: black bars at the edges (12 px top, 12 px bottom)' in o and 'LOOK 02-b' not in o,'black bars seen, a dark picture is not',o)
+    got.write_text(f'FLOWPIC aaaaaaaa {room()}'+end.format(1)); c,o=flow('file',film,'01-a=aaaaaaaa','--from',got); say(c==0 and 'LOOK' not in o,'a dark room is not a bar',o)
     a,b_=pic(1376,768),pic(1376,768,0,'blue'); two=film/'two.txt'; got.write_text(f'FLOWPIC aaaaaaaa {a}'+end.format(1)+f' FLOWPIC bbbbbbbb {b_}'+end.format(1)); c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got); say(c==0 and o.count(' filed ')==2,'two answers in one file',o)
     got.write_text(f'FLOWPIC aaaaaaaa {a}'+end.format(1)); two.write_text(f'FLOWPIC bbbbbbbb {b_}'+end.format(1)); c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got,two); say(c==0 and o.count(' filed ')==2,'two files',o)
     got.write_text(f'FLOWPIC aaaaaaaa {a}\\nFLOWEND 1 LEFT cccccccc BAD \\nFLOWABSENT bbbbbbbb'); c,o=flow('file',film,'01-a=cccccccc','02-b=bbbbbbbb','--from',got); say(c==1 and 'answer was full' in o and 'not in this Flow project' in o and 'not found' not in flow('ledger')[1],'says why a picture is missing, without a ledger line',o)
