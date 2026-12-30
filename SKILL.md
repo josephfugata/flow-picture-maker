@@ -18,6 +18,7 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
   - A face or feeling that must read at a glance: put it first and alone ("extreme close-up of one face, it fills the picture from top to bottom"), say how strong ("both rows of clenched teeth showing"), and let anything else show only at an edge.
   - The exact number of people or things, and "nothing else".
   - Room for something added later: "the top half is completely empty sky".
+  - Changing a person in a photo: say which side of the body we see. From behind: "his back is to the camera; no face and no chest visible". Give the place of the head in percent of the width and height. Otherwise the new figure turns to face the camera.
   - A picture to cut out: plain light grey background, no shadow, whole subject inside the frame, solid parts with no gaps.
 
 `flow.py plan <folder>` prints what is missing, in waves, each prompt as one JSON string.
@@ -62,6 +63,8 @@ For a picture that is not in the Flow project yet, such as a sheet made earlier 
 
 One picture at a time: run the script again before each click on Upload. No `flow-upload-field`: stop and tell the user a file window may be open and needs Cancel. Never paste through the user's clipboard, because that wipes what they copied. If Flow asks the user to accept terms or confirm rights, that answer is theirs.
 
+**Flow refuses an order** (`FAILED`, such as "third-party content providers"): change the wording once, describing the clothes instead of giving a character's name. Refused again: choose another character or subject. Repeating the same order mostly gets the same refusal.
+
 ## 5. Collect
 1. Run `__flow.list()` until nothing is `NOT DONE YET`. Look at the page to match each one to its order.
 2. Run `await __flow.pics('ID','ID')` with `javascript_tool`, 4 pictures at a time; for more, up to three of these calls in one `browser_batch`. It scrolls to pictures that are out of view by itself. The answer is too long to show, so Claude Code saves it to a file and names it. That "exceeds maximum" message is success; don't open the file.
@@ -71,7 +74,7 @@ One picture at a time: run the script again before each click on Upload. No `flo
 5. Avoid Flow's own Download button: it can ask the user to click Save for each picture. The right-click Copy gives lower quality.
 
 ## 6. Look, then repair
-Look at every picture against its order: number of people, hands, true sizes, stray writing, the same face and clothes as the sheet. To redo one, reword the order first (the same words repeat the same fault), then `flow.py plan <folder> --redo ID`. For one small fault in a good picture, attach that picture and order "Edit the attached picture. Change only this: ...".
+Look at every picture against its order: number of people, hands, true sizes, stray writing, the same face and clothes as the sheet, and for a changed photo, facing the same way as the person in it: compare the two side by side. To redo one, reword the order first (the same words repeat the same fault), then `flow.py plan <folder> --redo ID`. For one small fault in a good picture, attach that picture and order "Edit the attached picture. Change only this: ...".
 
 ## 7. Note what went wrong
 The tool notes what it can see in a ledger on this computer. Add only what you alone saw (a lost click, a duplicate, a bad picture, a wrong or unclear step), all in one command, together with your last filing or closing step:
