@@ -11,7 +11,7 @@
                                              __flow.attached(1) and __flow.pics('ID','ID'), so nothing long is typed again
   flow.py upload PICTURE ...                 checks pictures from this computer, then prints the page script to run before each click on Upload
   flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
-  flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script
+  flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script, or several
                                              (without --from it looks in Downloads, for pictures saved by hand)
   flow.py caught "WHAT" ["DETAIL"]           adds one line to the ledger on this computer; the tool also adds what it notices by itself
   flow.py ledger [--drop N ...]              what was caught and not applied yet
@@ -67,22 +67,30 @@ def plan(orders,results,redo):
         for o in ready: print(f"\n{o['id']} | size {o['size']} | attach {', '.join(o['attach']) or 'nothing'}\n{json.dumps(o['full'],ensure_ascii=False)}")
 
 # Asks for the best JPEG. The browser tool cuts a long answer (seen at about 3.3 million characters), so it stops well before that and names the rest.
-COLLECT='''(async()=>{const want=__WANT__; const pics=[...document.querySelectorAll(__PICTURE__)].filter(i=>!want.length||want.includes(i.dataset.mediaId.slice(0,8)));
-const out=[],left=[],bad=[]; let n=0;
-for(const i of pics){const m=i.dataset.mediaId.slice(0,8); if(n>2400000){left.push(m);continue}
+# Flow keeps only the pictures near the view on the page, so for named ones it scrolls until each is found, and names those that never showed.
+COLLECT='''(async()=>{const want=__WANT__, seen=new Set(), out=[],left=[],bad=[]; let n=0;
+const take=async()=>{for(const i of [...document.querySelectorAll(__PICTURE__)]){const m=i.dataset.mediaId.slice(0,8); if(seen.has(m)||want.length&&!want.includes(m)) continue; seen.add(m); if(n>2400000){left.push(m);continue}
  const q=await fetch(i.src.replace(/=s\\d+[^=]*$/,__FULL__)); if(!q.ok){bad.push(m+':'+q.status);continue}
- const b=await q.blob(); const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)}); n+=d.length; out.push('FLOWPIC '+m+' '+d)}
-return out.join('\\n')+'\\nFLOWEND '+out.length+' LEFT '+left.join(' ')+' BAD '+bad.join(' ')})()'''
+ const b=await q.blob(); const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)}); n+=d.length; out.push('FLOWPIC '+m+' '+d)}};
+const missing=()=>want.filter(m=>!seen.has(m)); await take();
+if(missing().length){const b=__SCROLLER__; if(b){const at=b.scrollTop; for(let y=0;missing().length&&y<b.scrollHeight&&y<60000;y+=Math.max(300,b.clientHeight*.7)){b.scrollTop=y; await new Promise(r=>setTimeout(r,600)); await take()} b.scrollTop=at}}
+return out.join('\\n')+'\\nFLOWEND '+out.length+' LEFT '+left.join(' ')+' BAD '+bad.join(' ')+'\\nFLOWABSENT '+missing().join(' ')})()'''
+SCROLLER="[...document.querySelectorAll('*')].filter(e=>e.scrollHeight>e.clientHeight+100&&(e===document.scrollingElement||/auto|scroll/.test(getComputedStyle(e).overflowY))).sort((a,b)=>b.clientHeight*b.clientWidth-a.clientHeight*a.clientWidth)[0]"
 
-def unpack(path):
-    t=pathlib.Path(path).read_text(encoding='utf-8'); end=re.search(r'FLOWEND (\d+) LEFT ([\w ]*?) BAD ([\w: ]*)',t)
-    if not end: learn.caught('an answer was cut short: too many pictures collected at once'); sys.exit('that file is cut short. Collect again, fewer at a time.')
-    if page:=re.search(r'FLOWLOG ([\w ,.:%-]+)',t): [learn.caught(*x.strip().split(': ',1)) for x in page[1].split(',')]
-    pics={m:base64.b64decode(b) for m,b in re.findall(r'FLOWPIC (\w{8}) data:image/\w+;base64,([A-Za-z0-9+/=]+)',t)}
-    if end[2].strip(): print('  still to collect:',end[2])
-    if end[3].strip(): learn.caught('the page would not give a picture',end[3]); print('  the page would not give:',end[3])
-    if int(end[1])!=len(pics): sys.exit(f'{end[1]} pictures asked for, {len(pics)} came. Collect again.')
-    return pics
+def unpack(paths):
+    """The pictures in the saved answers (one file can hold several answers), and why any other is not there."""
+    pics={}; why={}
+    for path in paths:
+        t=pathlib.Path(path).read_text(encoding='utf-8'); ends=re.findall(r'FLOWEND (\d+) LEFT ([\w ]*?) BAD ([\w: ]*)',t); came=re.findall(r'FLOWPIC (\w{8}) data:image/\w+;base64,([A-Za-z0-9+/=]+)',t)
+        if not came and not ends: sys.exit(f'{path} is not an answer of __flow.pics. Give the file that Claude Code named.')
+        if not ends or sum(int(e[0]) for e in ends)!=len(came): learn.caught('an answer was cut short: too many pictures collected at once'); sys.exit(f'{path} is cut short. Collect again, fewer at a time.')
+        for page in re.findall(r'FLOWLOG ([\w ,.:%-]+)',t): [learn.caught(*x.strip().split(': ',1)) for x in page.split(',')]
+        pics|={m:base64.b64decode(b) for m,b in came}
+        for _,left,bad in ends:
+            why|={m:'the answer was full: collect it again' for m in left.split()}
+            if bad.strip(): learn.caught('the page would not give a picture',bad); why|={x[:8]:'the page would not give it ('+x[9:]+')' for x in bad.split()}
+        for absent in re.findall(r'FLOWABSENT ([\w ]*)',t): why|={m:'it is not in this Flow project: run __flow.list() for the right number' for m in absent.split()}
+    return pics,{m:w for m,w in why.items() if m not in pics}
 
 def bars(im):
     """Plain black strips along both long or both short edges, with a real picture between them."""
@@ -90,11 +98,12 @@ def bars(im):
     return not dark((w//4,h//4,3*w//4,3*h//4)) and (dark((0,0,w,4)) and dark((0,h-4,w,h)) or dark((0,0,4,h)) and dark((w-4,0,w,h)))
 
 def file(orders,results,pairs,source):
-    by={o['id']:o for o in orders}; pics=unpack(source) if source else None; log=results/'made.json'; made=json.loads(log.read_text(encoding='utf-8')) if log.exists() else {}; wrong=0
+    by={o['id']:o for o in orders}; pics,why=unpack(source) if source else (None,{}); log=results/'made.json'; made=json.loads(log.read_text(encoding='utf-8')) if log.exists() else {}; wrong=0
     for i,m in pairs:
         if pics is not None: found=[pics[m]] if m in pics else []
         else: found=[f.read_bytes() for f in DOWNLOADS.glob(f'*_{m}*.*') if f.suffix.lower() in ('.jpg','.jpeg','.png','.webp')] if len(m)==8 else []
-        if len(found)!=1: wrong+=1; learn.caught('a picture was not found when filing'); print(f'  NOT FILED {i}: {len(found)} pictures match {m}'); continue
+        if len(found)!=1:
+            wrong+=1; print(f'  NOT FILED {i}: '+(f'{m}: {why[m]}' if m in why else f'{len(found)} pictures match {m}. Was it in the collect command?')); continue
         im=Image.open(io.BytesIO(found[0])); im.load(); w,h=im.size; a,b=map(int,by[i]['size'].split(':'))
         if abs(w/h/(a/b)-1)>.05: wrong+=1; learn.caught('a picture came out in the wrong shape',f"{w}x{h}, not {by[i]['size']}"); print(f"  NOT FILED {i}: {w}x{h} is not {by[i]['size']}"); continue
         if w*h<PAGE['min_pixels']: wrong+=1; learn.caught('only a small preview was collected',f'{w}x{h}'); print(f'  NOT FILED {i}: only {w}x{h}, a small preview and not the full picture'); continue
@@ -106,20 +115,20 @@ def file(orders,results,pairs,source):
     contact_sheet(results,orders); print('still missing:',', '.join(o['id'] for o in orders if not existing(results,o['id'])) or 'nothing'); return wrong
 
 def check_script(size): return (HERE/'flow-check.js').read_text(encoding='utf-8').replace('__PAGE__',json.dumps(PAGE)).replace('__SIZE__',size).strip().rstrip(';')
-def collect_script(want): return COLLECT.replace('__WANT__',want).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__FULL__',json.dumps(PAGE['full']))
+def collect_script(want): return COLLECT.replace('__WANT__',want).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__FULL__',json.dumps(PAGE['full'])).replace('__SCROLLER__',SCROLLER)
 
 # The same check and collect scripts, kept on the page under short names.
 TOOLS='''(()=>{const count=()=>document.querySelectorAll(__ATTACHED__).length;
 const log=x=>{const k='__flowlog',a=JSON.parse(sessionStorage.getItem(k)||'[]'); if(x&&!a.includes(x)) a.push(x); sessionStorage.setItem(k,JSON.stringify(x===null?[]:a)); return a};
 if(sessionStorage.getItem('__flowpage')===location.pathname) log('the page was reloaded during the run'); sessionStorage.setItem('__flowpage',location.pathname);
-let miss=0;
+let miss=0; const failed=[];
 window.__flow={check:async S=>{const r=await __CHECK__; if(/STOP|found |collecting/.test(r)) log('page check: '+r.replace(/[^\\w .:%-]/g,' ').slice(0,110)); return r},
 pics:async(...W)=>{const r=await __COLLECT__, a=log(); log(null); return r+(a.length?'\\nFLOWLOG '+a.join(', '):'')},
 attached:n=>{const c=count(); miss=c===n?0:miss+1; if(miss>1) log('a reference did not attach after two tries'); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
-making:()=>[...document.querySelectorAll('[role=group]')].filter(g=>!g.querySelector(__PICTURE__)).map(g=>[(g.innerText||'').match(/\\d+%|Queued|Failed/i)?.[0],(g.getAttribute('aria-label')||'').slice(0,60)]).filter(x=>x[0]).map(x=>'NOT DONE YET '+x.join(' ')+'\\n').join(''),
-list:()=>window.__flow.making()+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+'\\nattached: '+count()};
+making:()=>[...document.querySelectorAll('[role=group]')].filter(g=>!g.querySelector(__PICTURE__)).map(g=>[(g.innerText||'').match(/\\d+%|Queued|Failed/i)?.[0],(g.getAttribute('aria-label')||'').slice(0,60)]).filter(x=>x[0]).map(([s,l])=>{if(!/failed/i.test(s)) return 'NOT DONE YET '+s+' '+l+'\\n'; if(!failed.includes(l)){failed.push(l); log('Flow refused or failed a picture: '+l.replace(/[^\\w .-]/g,' '))} return 'FAILED, will not come '+l+'\\n'}).join(''),
+list:()=>window.__flow.making()+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+((b=>b&&b.scrollHeight>b.clientHeight+300)(__SCROLLER__)?'\\nmore may be further down the page':'')+'\\nattached: '+count()};
 return 'FLOW TOOLS READY'})()'''
-def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture']))
+def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
 
 UPLOAD_TYPES=('.png','.jpg','.jpeg','.webp','.gif','.heif','.heic') # pictures Flow's own file field accepts
 UPLOAD_MAX=10*1024*1024 # limit of the browser's file_upload tool
@@ -143,7 +152,7 @@ def main():
     x=c.add_parser('apply'); x.add_argument('wrong'); x.add_argument('fix'); x.add_argument('--covers',nargs='+',type=int,default=[])
     x=c.add_parser('upload'); x.add_argument('pictures',nargs='+')
     x=c.add_parser('js'); x.add_argument('media',nargs='*')
-    x=c.add_parser('file'); x.add_argument('folder'); x.add_argument('pairs',nargs='+'); x.add_argument('--from',dest='source')
+    x=c.add_parser('file'); x.add_argument('folder'); x.add_argument('pairs',nargs='+'); x.add_argument('--from',dest='source',nargs='+')
     a=p.parse_args(); J=json.dumps
     if a.what=='check': print(check_script(J(a.size))); return
     if a.what=='tools': print(tools()); return

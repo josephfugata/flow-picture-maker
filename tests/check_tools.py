@@ -11,7 +11,7 @@ def pic(w,h): b=io.BytesIO(); Image.new('RGB',(w,h),'red').save(b,'JPEG'); retur
 PAGE='''<meta charset=utf-8><body><div role=textbox contenteditable aria-label="What do you want to create?">x</div><button aria-label="Start generation">go</button>
 <button aria-label="Settings trigger">Nano Banana 2.1 x1</button><button aria-label="Aspect ratio: 9:16">9:16</button><button role=radio aria-checked=true>Image</button>
 <button role=radio aria-checked=true>Medium</button><button role=radio aria-checked=true>x1</button><p>Generating will use 0 credits</p>
-<div role=group aria-label="A red door"><img data-media-id="aaaaaaaa-1" src="https://flow.test/asb/pic=s512-rw"></div><div role=group aria-label="A lamp"><img data-media-id="bbbbbbbb-1" src="https://flow.test/asb/pic=s512-rw"></div><div role=group aria-label="A slow cat">43% A slow cat</div><div role=group aria-label="Media filters">search</div></body>'''
+<div role=group aria-label="A red door"><img data-media-id="aaaaaaaa-1" src="https://flow.test/asb/pic=s512-rw"></div><div role=group aria-label="A lamp"><img data-media-id="bbbbbbbb-1" src="https://flow.test/asb/pic=s512-rw"></div><div role=group aria-label="A slow cat">43% A slow cat</div><div role=group aria-label="A bad, dog">Failed</div><div role=group aria-label="Media filters">search</div></body>'''
 with sync_playwright() as p:
     found=sorted(glob.glob(str(pathlib.Path.home()/'Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell')))
     b=p.chromium.launch(**({'executable_path':found[-1]} if found else {}))
@@ -19,8 +19,8 @@ with sync_playwright() as p:
         pg=b.new_page(); pg.route('**/*',lambda r:r.fulfill(body=pic(768,1376),content_type='image/jpeg') if '/asb/' in r.request.url else r.fulfill(body=PAGE,content_type='text/html'))
         pg.goto('https://flow.test/'); got=pg.evaluate(run(H/'flow.py','tools').stdout); say(got=='FLOW TOOLS READY','tools load',got)
         for name,js,want in (('check, right shape',"__flow.check('9:16')",'FLOW OK'),('check, wrong shape',"__flow.check('4:3')",'FLOW CHANGED: shape is not 4:3'),('check, no shape','__flow.check()','FLOW OK'),
-         ('list','__flow.list()','NOT DONE YET 43% A slow cat\naaaaaaaa A red door\nbbbbbbbb A lamp\nattached: 0'),('nothing attached is right','__flow.attached(0)','attached: 0'),
-         ('one picture','__flow.pics("bbbbbbbb-1")','FLOWEND 1 LEFT'),('all pictures','__flow.pics()','FLOWEND 2 LEFT')):
+         ('list','__flow.list()','NOT DONE YET 43% A slow cat\nFAILED, will not come A bad, dog\naaaaaaaa A red door\nbbbbbbbb A lamp\n'),('nothing attached is right','__flow.attached(0)','attached: 0'),
+         ('one picture','__flow.pics("bbbbbbbb-1")','FLOWEND 1 LEFT  BAD \nFLOWABSENT \nFLOWLOG Flow refused or failed a picture: A bad  dog'),('all pictures','__flow.pics()','FLOWEND 2 LEFT')):
             got=pg.evaluate(js); say(want in got,name,got[-90:])
         def guard(n):
             try: return pg.evaluate(f'__flow.attached({n})')
@@ -30,5 +30,10 @@ with sync_playwright() as p:
         got=pg.evaluate('__flow.pics("aaaaaaaa")'); say(got.endswith('FLOWLOG a reference did not attach after two tries'),'trouble goes along with the pictures',got[-90:])
         got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG' not in got,'and only once',got[-40:])
         pg.reload(); pg.evaluate(run(H/'flow.py','tools').stdout); got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG the page was reloaded' in got,'a reload is noted',got[-60:])
+        # a long project: only the pictures near the view are on the page
+        pg.evaluate('''()=>{document.body.innerHTML='<div id=s style="height:500px;overflow-y:auto"><div style="height:6000px;position:relative" id=t></div></div>';
+          const draw=()=>{t.innerHTML='';for(let k=0;k<20;k++){const y=k*300;if(Math.abs(y-s.scrollTop)<700){const i=new Image();i.dataset.mediaId='pic000'+String(k).padStart(2,'0')+'-1';i.src='https://flow.test/asb/pic=s512-rw';i.style='position:absolute;height:200px;top:'+y+'px';t.append(i)}}};s.onscroll=draw;draw()}''')
+        got=pg.evaluate("__flow.pics('pic00001','pic00018','nothere1')"); say('FLOWPIC pic00018' in got and 'FLOWEND 2 LEFT' in got and 'FLOWABSENT nothere1' in got,'scrolls to a picture out of view, names one that is not there',got[-60:])
+        say(pg.evaluate('s.scrollTop')==0,'and scrolls back'); say('more may be further down' in pg.evaluate('__flow.list()'),'the list says there is more')
     finally: b.close()
 print('PASS' if not bad else f'FAIL: {bad}'); sys.exit(bool(bad))

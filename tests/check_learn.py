@@ -20,7 +20,11 @@ with tempfile.TemporaryDirectory() as d:
     got=film/'got.txt'; end='\\nFLOWEND {} LEFT  BAD '
     got.write_text(f'FLOWPIC aaaaaaaa {pic(1376,768,12)}\\nFLOWPIC bbbbbbbb {pic(1376,768,0,"#050505")}'+end.format(2)+'\\nFLOWLOG the page was reloaded during the run, a reference did not attach after two tries"')
     c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got); say(c==0 and 'LOOK 01-a: black bars' in o and 'LOOK 02-b' not in o,'black bars seen, a dark picture is not',o)
-    got.write_text('cut'); flow('file',film,'01-a=aaaaaaaa','--from',got); got.write_text(f'FLOWPIC aaaaaaaa {pic(800,1376)}'+end.format(1)); flow('file',film,'01-a=aaaaaaaa','--from',got); flow('plan',film,'--redo','01-a')
+    a,b_=pic(1376,768),pic(1376,768,0,'blue'); two=film/'two.txt'; got.write_text(f'FLOWPIC aaaaaaaa {a}'+end.format(1)+f' FLOWPIC bbbbbbbb {b_}'+end.format(1)); c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got); say(c==0 and o.count(' filed ')==2,'two answers in one file',o)
+    got.write_text(f'FLOWPIC aaaaaaaa {a}'+end.format(1)); two.write_text(f'FLOWPIC bbbbbbbb {b_}'+end.format(1)); c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got,two); say(c==0 and o.count(' filed ')==2,'two files',o)
+    got.write_text(f'FLOWPIC aaaaaaaa {a}\\nFLOWEND 1 LEFT cccccccc BAD \\nFLOWABSENT bbbbbbbb'); c,o=flow('file',film,'01-a=cccccccc','02-b=bbbbbbbb','--from',got); say(c==1 and 'answer was full' in o and 'not in this Flow project' in o and 'not found' not in flow('ledger')[1],'says why a picture is missing, without a ledger line',o)
+    got.write_text('hello'); c,o=flow('file',film,'01-a=aaaaaaaa','--from',got); say(c==1 and 'not an answer' in o,'a wrong file is named as such',o)
+    got.write_text('FLOWPIC aaaaaaaa data:image/jpeg;base64,abcd'); flow('file',film,'01-a=aaaaaaaa','--from',got); got.write_text(f'FLOWPIC aaaaaaaa {pic(800,1376)}'+end.format(1)); flow('file',film,'01-a=aaaaaaaa','--from',got); flow('plan',film,'--redo','01-a')
     c,o=flow('ledger'); want=('1. a lost click | 2x','black bars at its edges','cut short','wrong shape','made again','page was reloaded','did not attach after two tries')
     say(all(w in o for w in want),'the ledger gathers and counts them',o); say(count()==1 and git('status','--porcelain')=='','git sees nothing during runs',git('status','--porcelain'))
     (d/'ledger.jsonl').chmod(0o444); c,o=flow('caught','x'); say(c==0,'a locked ledger does not stop a run',o); (d/'ledger.jsonl').chmod(0o644)

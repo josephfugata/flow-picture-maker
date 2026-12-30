@@ -49,7 +49,7 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 4. Run `__flow.attached(1)` (or the number the order needs) in the same batch, right before Start. It stops the batch when the number is wrong.
 5. Click "Start generation".
 
-**Never reload the page to clear a reference:** it clears by itself after sending, even though the picture keeps its highlight. A reload hides pictures still being made, and they get ordered twice. **Before ordering any picture again,** run `__flow.list()`: `NOT DONE YET` names the ones still being made, so wait for those.
+**Never reload the page to clear a reference:** it clears by itself after sending, even though the picture keeps its highlight. A reload hides pictures still being made, and they get ordered twice. **Before ordering any picture again,** run `__flow.list()`: `NOT DONE YET` names the ones still being made, so wait for those. `FAILED` ones never come: read Flow's reason on the picture.
 
 ### A reference from the user's computer
 For a picture that is not in the Flow project yet, such as a sheet made earlier or a photo the user gave you. It goes to the user's Google account, so upload only what they asked for.
@@ -62,8 +62,9 @@ One picture at a time: run the script again before each click on Upload. No `flo
 
 ## 5. Collect
 1. Run `__flow.list()` until nothing is `NOT DONE YET`. Look at the page to match each one to its order.
-2. Run `await __flow.pics('ID','ID')` with `javascript_tool`, alone in its message: 4 square pictures at a time, or 5 tall or wide ones. The answer is too long to show, so Claude Code saves it to a file and names it. That "exceeds maximum" message is success; don't open the file.
-3. In the next message: `flow.py file <folder> 01-baker-sheet=0830a5bf ... --from <that file>`. It refuses cut-off files, wrong shapes and small previews, files the rest in `flow/results/`, keeps old versions, and makes `sheet.jpg`.
+2. Run `await __flow.pics('ID','ID')` with `javascript_tool`, 4 pictures at a time; for more, up to three of these calls in one `browser_batch`. It scrolls to pictures that are out of view by itself. The answer is too long to show, so Claude Code saves it to a file and names it. That "exceeds maximum" message is success; don't open the file.
+3. In the next message: `flow.py file <folder> 01-baker-sheet=0830a5bf ... --from <that file> <another file>`. It refuses cut-off files, wrong shapes and small previews, files the rest in `flow/results/`, keeps old versions, and makes `sheet.jpg`. A `NOT FILED` line says why; "the answer was full" only means: collect that one again.
+   Don't write your own page script for collecting: the tool cannot read its answer.
 4. **Close the tab only after `flow.py file` says `still missing: nothing`,** never in the same message.
 5. Avoid Flow's own Download button: it can ask the user to click Save for each picture. The right-click Copy gives lower quality.
 
