@@ -30,6 +30,16 @@ with sync_playwright() as p:
         got=pg.evaluate('__flow.pics("aaaaaaaa")'); say(got.endswith('FLOWLOG a reference did not attach after two tries'),'trouble goes along with the pictures',got[-90:])
         got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG' not in got,'and only once',got[-40:])
         pg.reload(); pg.evaluate(run(H/'flow.py','tools').stdout); got=pg.evaluate('__flow.pics("aaaaaaaa")'); say('FLOWLOG the page was reloaded' in got,'a reload is noted',got[-60:])
+        # attach by name: a picker that attaches at once, or only after its own button
+        def picker(body,second,keeps='true'):
+            pg.evaluate('''([body,second,keeps])=>{document.body.innerHTML='<div role=textbox contenteditable aria-label="What do you want to create?">a long prompt</div><button aria-label="Add ingredients to the prompt box" id=o>+</button><div id=p></div>';
+              const add=()=>{const i=new Image();i.alt='Ingredient image';document.body.append(i);p.innerHTML='';if(!keeps)document.querySelector('[role=textbox]').innerText=''};
+              o.onclick=()=>{p.innerHTML=body;p.querySelectorAll('[role=option]').forEach(e=>e.onclick=()=>{if(second){const b=document.createElement('button');b.innerText='Add to prompt';b.onclick=add;p.append(b)}else add()})}}''',[body,second,keeps=='true'])
+            try: return pg.evaluate("__flow.attach('baker-sheet')")
+            except Exception as e: return str(e)
+        one='<div role=option>01-baker-sheet.png</div><div role=option>02-lamp.png</div>'
+        for name,args,want in (('attaches at once',(one,False),'attached: 1 | prompt: 13 characters'),('attaches after a second button',(one,True),'attached: 1 | prompt: 13'),('two with that name',(one+one,False),'2 choices named baker-sheet'),
+         ('lost prompt',(one,False,'false'),'the prompt text was lost')): x=picker(*args); say(want in x and ('Do not send' in x)==('attached: 1 |' not in x),'attach by name: '+name,x)
         # a long project: only the pictures near the view are on the page
         pg.evaluate('''()=>{document.body.innerHTML='<div id=s style="height:500px;overflow-y:auto"><div style="height:6000px;position:relative" id=t></div></div>';
           const draw=()=>{t.innerHTML='';for(let k=0;k<20;k++){const y=k*300;if(Math.abs(y-s.scrollTop)<700){const i=new Image();i.dataset.mediaId='pic000'+String(k).padStart(2,'0')+'-1';i.src='https://flow.test/asb/pic=s512-rw';i.style='position:absolute;height:200px;top:'+y+'px';t.append(i)}}};s.onscroll=draw;draw()}''')

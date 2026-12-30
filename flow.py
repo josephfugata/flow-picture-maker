@@ -8,7 +8,7 @@
   flow.py plan FOLDER [--redo ID ...]        the missing orders in sending order, each prompt ready to paste as one JSON string
   flow.py check [SIZE]                       a page script that answers FLOW OK, FLOW CHANGED or FLOW STOP; run it before making pictures
   flow.py tools                              one page script to run once per page load; it adds the short commands __flow.check('16:9'), __flow.list(),
-                                             __flow.attached(1) and __flow.pics('ID','ID'), so nothing long is typed again
+                                             __flow.attach('NAME'), __flow.attached(1) and __flow.pics('ID','ID'), so nothing long is typed again
   flow.py upload PICTURE ...                 checks pictures from this computer, then prints the page script to run before each click on Upload
   flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
   flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script, or several
@@ -129,10 +129,17 @@ let miss=0; const failed=[];
 window.__flow={check:async S=>{const r=await __CHECK__; if(/STOP|found |collecting/.test(r)) log('page check: '+r.replace(/[^\\w .:%-]/g,' ').slice(0,110)); return r},
 pics:async(...W)=>{const r=await __COLLECT__, a=log(); log(null); return r+(a.length?'\\nFLOWLOG '+a.join(', '):'')},
 attached:n=>{const c=count(); miss=c===n?0:miss+1; if(miss>1) log('a reference did not attach after two tries'); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
+attach:async name=>{const S=ms=>new Promise(r=>setTimeout(r,ms)), vis=e=>e.getClientRects().length>0, was=count(), stop=x=>{throw new Error(x+'. Do not send')};
+ const box=()=>{const b=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__BOX__&&vis(e)); return (b?.value||b?.innerText||'').trim().length}, typed=box();
+ const open=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__INGREDIENTS__&&vis(e)); if(!open) stop('attach: no button "'+__INGREDIENTS__+'"'); open.click();
+ let o=[]; for(let k=0;k<15&&!o.length;k++){await S(700); o=[...document.querySelectorAll('[role=option]')].filter(e=>vis(e)&&(e.innerText||'').includes(name))}
+ if(o.length!==1) stop('attach: '+o.length+' choices named '+name+', expected 1'); o[0].click();
+ for(let k=0;k<12&&count()===was;k++){await S(1200); if(count()===was) [...document.querySelectorAll('button')].find(e=>vis(e)&&e.innerText.trim()===__ADD__)?.click()}
+ if(count()!==was+1) {log('a reference did not attach by name'); stop('attached: '+count()+', expected '+(was+1))} if(typed&&box()<typed) stop('attach: the prompt text was lost, type it again'); return 'attached: '+count()+' | prompt: '+box()+' characters'},
 making:()=>[...document.querySelectorAll('[role=group]')].filter(g=>!g.querySelector(__PICTURE__)).map(g=>[(g.innerText||'').match(/\\d+%|Queued|Failed/i)?.[0],(g.getAttribute('aria-label')||'').slice(0,60)]).filter(x=>x[0]).map(([s,l])=>{if(!/failed/i.test(s)) return 'NOT DONE YET '+s+' '+l+'\\n'; if(!failed.includes(l)){failed.push(l); log('Flow refused or failed a picture: '+l.replace(/[^\\w .-]/g,' '))} return 'FAILED, will not come '+l+'\\n'}).join(''),
 list:()=>window.__flow.making()+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+((b=>b&&b.scrollHeight>b.clientHeight+300)(__SCROLLER__)?'\\nmore may be further down the page':'')+'\\nattached: '+count()};
 return 'FLOW TOOLS READY'})()'''
-def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
+def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__BOX__',json.dumps(PAGE['box'])).replace('__INGREDIENTS__',json.dumps(PAGE['ingredients'])).replace('__ADD__',json.dumps(PAGE['add'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
 
 UPLOAD_TYPES=('.png','.jpg','.jpeg','.webp','.gif','.heif','.heic') # pictures Flow's own file field accepts
 UPLOAD_MAX=10*1024*1024 # limit of the browser's file_upload tool

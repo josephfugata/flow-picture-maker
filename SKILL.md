@@ -43,11 +43,13 @@ You make the pictures; the user only signs in. Needs Claude Code with the built-
 **Orders with no reference:** several in one `browser_batch`. For each: `form_input` the whole prompt into "What do you want to create?", **wait 2 seconds**, click "Start generation", wait 2 seconds. The box grows after typing and moves the button, so a click made too soon is lost. Don't wait for one picture before sending the next.
 
 **Orders with a reference, one at a time:**
-1. `find` the picture, the prompt box and "Start generation" again. Handles go stale whenever a new picture appears.
-2. `scroll_to` the picture, wait 1 second, Cmd-click it (Ctrl-click on Windows), wait 2 seconds and run `__flow.attached(1)`. **If it says 0, Cmd-click it once more.** That is normal when the same picture was used in the order before: it keeps a white highlight after sending, and the first click only removes that.
-3. `find` the prompt box again, because attaching rebuilds it. Fill in the prompt and wait 2 seconds.
-4. Run `__flow.attached(1)` (or the number the order needs) in the same batch, right before Start. It stops the batch when the number is wrong.
-5. Click "Start generation".
+1. `find` the prompt box, fill in the prompt and wait 2 seconds.
+2. Run `await __flow.attach('NAME')`, once per reference. It uses Flow's own "Add ingredients" picker, so the picture may be anywhere in the project. NAME is a part of the name that only this picture has: the file name of an uploaded one, or the name in `__flow.list()` without its "…". It waits for an upload that is still arriving.
+3. Run `__flow.attached(1)` (or the number the order needs) in the same batch, right before Start. It stops the batch when the number is wrong.
+4. Click "Start generation".
+
+**If `attach` stops:** press Escape and look at the page. No picker, or several pictures with one name: attach by hand instead. `find` the picture (handles go stale after every send), `scroll_to` it, wait 1 second, Cmd-click it (Ctrl-click on Windows), wait 2 seconds and run `__flow.attached(1)`. At 0, Cmd-click once more: a picture used in the order before needs two. Then `find` the prompt box again, because this way rebuilds it, and fill in the prompt.
+**A reference whose order Flow refused** may not attach again: upload a copy under a new file name and attach that.
 
 **Never reload the page to clear a reference:** it clears by itself after sending, even though the picture keeps its highlight. A reload hides pictures still being made, and they get ordered twice. **Before ordering any picture again,** run `__flow.list()`: `NOT DONE YET` names the ones still being made, so wait for those. `FAILED` ones never come: read Flow's reason on the picture.
 
@@ -56,7 +58,7 @@ For a picture that is not in the Flow project yet, such as a sheet made earlier 
 1. `flow.py upload <picture>` checks the file (a picture, 10 MB at most) and prints a page script.
 2. Click "Add media menu", run the script with `javascript_tool`, then click "Upload" once, by handle. Always in this order: without the script, Upload opens a file window that you cannot see.
 3. `find` the field `flow-upload-field` and give its handle, the origin `https://flow.google.com` and the picture's full path to `file_upload`.
-4. Wait about 10 seconds. The picture appears under its own file name. Attach it with Cmd-click like any other, and say in the prompt what it shows and what to copy.
+4. Wait about 10 seconds. The picture appears under its own file name. Attach it by its file name like any other, and say in the prompt what it shows and what to copy.
 
 One picture at a time: run the script again before each click on Upload. No `flow-upload-field`: stop and tell the user a file window may be open and needs Cancel. Never paste through the user's clipboard, because that wipes what they copied. If Flow asks the user to accept terms or confirm rights, that answer is theirs.
 

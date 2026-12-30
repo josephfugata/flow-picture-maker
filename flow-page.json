@@ -9,6 +9,8 @@
  "model": "Nano Banana 2.1",
  "credits": "Generating will use (\\d+) credits?",
  "picture": "img[data-media-id]",
+ "ingredients": "Add ingredients to the prompt box",
+ "add": "Add to prompt",
  "attached": "img[alt=\"Ingredient image\"]",
  "full": "=s0-l100",
  "min_pixels": 700000
