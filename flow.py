@@ -13,6 +13,8 @@
   flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
   flow.py file FOLDER ID=MEDIA ... --from F  files them as FOLDER/flow/results/<ID>.jpg; F is the saved answer of that page script, or several
                                              (without --from it looks in Downloads, for pictures saved by hand)
+  flow.py start PICTURE [--size 9:16]        animating a still (ANIMATE.md): a copy in the exact video shape, to upload as the start frame
+  flow.py clip OUT.mp4 --from F ...          joins the saved answers of __flow.clip(1), __flow.clip(2) ... into the video, checked against its fingerprint
   flow.py known "WORDS"                      fixes that already worked for a trouble like this; ask before a second try
   flow.py caught "WHAT" ["FIX"] [--why "CAUSE"] [--tries N]
                                              adds one line to the ledger on this computer; the tool also adds what it notices by itself
@@ -133,25 +135,41 @@ def collect_script(want): return COLLECT.replace('__WANT__',want).replace('__PIC
 TOOLS='''(()=>{const count=()=>document.querySelectorAll(__ATTACHED__).length;
 const log=x=>{const k='__flowlog',a=JSON.parse(sessionStorage.getItem(k)||'[]'); if(x&&!a.includes(x)) a.push(x); sessionStorage.setItem(k,JSON.stringify(x===null?[]:a)); return a};
 if(sessionStorage.getItem('__flowpage')===location.pathname) log('the page was reloaded during the run'); sessionStorage.setItem('__flowpage',location.pathname);
-let miss=0, passed=false; const failed=[];
+let miss=0, passed=false, unit=0, cap=0, film=false, used=+(sessionStorage.getItem('__flowused')||0), want='', held=null; const failed=[], V=__VIDEO__, flat=e=>(e.innerText||e.textContent||'').replace(/\\s+/g,' ').trim(), shown=e=>e.getClientRects().length>0;
 const guard=()=>{const no=x=>{passed=false; throw new Error('FLOW STOP: '+x+'. Do not send')}, t=document.body.innerText, c=t.match(new RegExp(__CREDITS__));
  if([...document.querySelectorAll('iframe')].some(f=>/captcha|challenge/i.test(f.src+f.title)&&!/\\/anchor\\?/.test(f.src)&&f.offsetHeight>100&&getComputedStyle(f).visibility!=='hidden')) no('a robot check is on the page');
- if(/unusual activity|I.m not a robot/i.test(t)) no('Flow warns about unusual activity'); if(c&&c[1]!=='0') no('a picture now costs '+c[1]+' credits');
+ if(/unusual activity|I.m not a robot/i.test(t)) no('Flow warns about unusual activity'); if(c&&+c[1]>unit) no('a picture now costs '+c[1]+' credits');
  if(!passed) no('the page check has not passed yet, run __flow.check first')};
-window.__flow={check:async S=>{const r=await __CHECK__; passed=r.startsWith('FLOW OK'); if(/STOP|found |collecting/.test(r)) log('page check: '+r.replace(/[^\\w .:%-]/g,' ').slice(0,110)); return r},
+window.__flow={check:async S=>{unit=0; film=false; const r=await __CHECK__; passed=r.startsWith('FLOW OK'); if(/STOP|found |collecting/.test(r)) log('page check: '+r.replace(/[^\\w .:%-]/g,' ').slice(0,110)); return r},
 pics:async(...W)=>{const r=await __COLLECT__, a=log(); log(null); return r+(a.length?'\\nFLOWLOG '+a.join(', '):'')},
-attached:n=>{guard(); const c=count(); miss=c===n?0:miss+1; if(miss>1) log('a reference did not attach after two tries'); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
-attach:async name=>{guard(); const S=ms=>new Promise(r=>setTimeout(r,ms)), vis=e=>e.getClientRects().length>0, was=count(), stop=x=>{throw new Error(x+'. Do not send')};
+attached:n=>{if(film) throw new Error('FLOW STOP: these are video settings, so use __flow.framed(). Do not send'); guard(); const c=count(); miss=c===n?0:miss+1; if(miss>1) log('a reference did not attach after two tries'); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
+attach:async(name,slot)=>{guard(); const S=ms=>new Promise(r=>setTimeout(r,ms)), vis=e=>e.getClientRects().length>0, was=count(), stop=x=>{throw new Error(x+'. Do not send')};
  const box=()=>{const b=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__BOX__&&vis(e)); return (b?.value||b?.innerText||'').trim().length}, typed=box();
- const open=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__INGREDIENTS__&&vis(e)); if(!open) stop('attach: no button "'+__INGREDIENTS__+'"'); open.click();
+ const open=slot?[...document.querySelectorAll('button')].find(e=>vis(e)&&flat(e)===slot):[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__INGREDIENTS__&&vis(e)); if(!open) stop('attach: no button "'+(slot||__INGREDIENTS__)+'"'); open.click();
  let o=[]; for(let k=0;k<15&&!o.length;k++){await S(700); o=[...document.querySelectorAll('[role=option]')].filter(e=>vis(e)&&(e.innerText||'').includes(name))}
  if(o.length!==1) stop('attach: '+o.length+' choices named '+name+', expected 1'); o[0].click();
  for(let k=0;k<12&&count()===was;k++){await S(1200); if(count()===was) [...document.querySelectorAll('button')].find(e=>vis(e)&&e.innerText.trim()===__ADD__)?.click()}
  if(count()!==was+1) {log('a reference did not attach by name'); stop('attached: '+count()+', expected '+(was+1))} if(typed&&box()<typed) stop('attach: the prompt text was lost, type it again'); return 'attached: '+count()+' | prompt: '+box()+' characters'},
+video:async({size='9:16',seconds=3,credits}={})=>{passed=false; unit=0; film=false; const bad=[], t=document.body.innerText, c=t.match(new RegExp(__CREDITS__)), n=t.match(new RegExp(V.length)), stop=x=>{throw new Error('FLOW STOP: '+x+'. Do not send')};
+ if(!(credits>0)) stop('say how many credits the user allows for this run: __flow.video({credits:N})');
+ for(const k of [...V.chosen,size]){const r=[...document.querySelectorAll('[role=radio]')].filter(e=>shown(e)&&(flat(e)===k||flat(e).endsWith(' '+k))); if(r.length!==1) bad.push('choice "'+k+'": found '+r.length+', expected 1. Is the settings panel open?'); else if(r[0].getAttribute('aria-checked')!=='true') bad.push('choice "'+k+'" is not selected: select it')}
+ const m=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===V.family&&shown(e)); if(!m||!flat(m).startsWith(V.model)) bad.push('model shows "'+(m?flat(m):'nothing')+'", expected '+V.model);
+ if(!n||+n[1]!==seconds) bad.push('length shows '+(n?n[1]:'nothing')+', expected '+seconds+' seconds'); if(!c) bad.push('credit line not found');
+ if(bad.length) return 'VIDEO CHANGED: '+bad.join(' ; '); if(used+ +c[1]>credits) stop('one video costs '+c[1]+' credits and '+used+' of the allowed '+credits+' are used');
+ unit=+c[1]; cap=credits; want=seconds+'s'; passed=film=true; guard(); return 'VIDEO OK: '+unit+' credits each, '+Math.floor((cap-used)/Math.max(unit,1))+' allowed in this run'},
+frame:name=>window.__flow.attach(name,V.first),
+framed:()=>{const stop=x=>{throw new Error('FLOW STOP: '+x+'. Do not send')}; if(!film) stop('run __flow.video first, with the settings panel open'); guard();
+ const s=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__SETTINGS__&&shown(e)), g=s?flat(s):''; if(!g.startsWith('Video')||!g.split(/[^\\w]+/).includes(want)||!/x1$/.test(g)) stop('the settings now read "'+g+'"');
+ const slot=x=>[...document.querySelectorAll('button')].some(e=>shown(e)&&flat(e)===x); if(count()!==1||slot(V.first)||!slot(V.last)) stop('only the start frame should be filled, and '+count()+' frames are');
+ if(used+unit>cap) stop('this would pass the '+cap+' credits the user allowed'); used+=unit; sessionStorage.setItem('__flowused',used); return 'framed: start frame set | '+unit+' credits, '+used+' of '+cap+' used'},
+clip:async(part=1)=>{const v=[...document.querySelectorAll('video')].find(e=>e.currentSrc); if(!v) throw new Error('no video is open: click its tile first');
+ if(held?.src!==v.currentSrc){let q; try{q=await fetch(v.currentSrc)}catch(e){throw new Error('this is only the preview: click the tile again until the address has /edit/ in it')} if(!q.ok) throw new Error('the page would not give the video: '+q.status); const b=await q.arrayBuffer(), h=new Uint8Array(await crypto.subtle.digest('SHA-256',b)); const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(new Blob([b]))});
+  held={src:v.currentSrc,sha:[...h].map(x=>x.toString(16).padStart(2,'0')).join(''),data:d.slice(d.indexOf(',')+1)}}
+ const size=2400000, all=Math.ceil(held.data.length/size); if(part<1||part>all) throw new Error('this video has '+all+' parts'); return 'FLOWVID '+held.sha+' '+part+'/'+all+' '+held.data.slice((part-1)*size,part*size)+' FLOWVIDEND'+(part<all?' | next: __flow.clip('+(part+1)+')':' | last part')},
 making:()=>[...document.querySelectorAll('[role=group]')].filter(g=>!g.querySelector(__PICTURE__)).map(g=>[(g.innerText||'').match(/\\d+%|Queued|Failed/i)?.[0],(g.getAttribute('aria-label')||'').slice(0,60)]).filter(x=>x[0]).map(([s,l])=>{if(!/failed/i.test(s)) return 'NOT DONE YET '+s+' '+l+'\\n'; if(!failed.includes(l)){failed.push(l); log('Flow refused or failed a picture: '+l.replace(/[^\\w .-]/g,' '))} return 'FAILED, will not come '+l+'\\n'}).join(''),
-list:()=>window.__flow.making()+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+((b=>b&&b.scrollHeight>b.clientHeight+300)(__SCROLLER__)?'\\nmore may be further down the page':'')+'\\nattached: '+count()};
+list:()=>window.__flow.making()+[...document.querySelectorAll(V.tile)].map(i=>'VIDEO READY '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')+'\\n').join('')+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+((b=>b&&b.scrollHeight>b.clientHeight+300)(__SCROLLER__)?'\\nmore may be further down the page':'')+'\\nattached: '+count()};
 return 'FLOW TOOLS READY'})()'''
-def tools(): return TOOLS.replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CREDITS__',json.dumps(PAGE['credits'])).replace('__BOX__',json.dumps(PAGE['box'])).replace('__INGREDIENTS__',json.dumps(PAGE['ingredients'])).replace('__ADD__',json.dumps(PAGE['add'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
+def tools(): return TOOLS.replace('__VIDEO__',json.dumps(PAGE['video'])).replace('__SETTINGS__',json.dumps(PAGE['settings'])).replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CREDITS__',json.dumps(PAGE['credits'])).replace('__BOX__',json.dumps(PAGE['box'])).replace('__INGREDIENTS__',json.dumps(PAGE['ingredients'])).replace('__ADD__',json.dumps(PAGE['add'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
 
 UPLOAD_TYPES=('.png','.jpg','.jpeg','.webp','.gif','.heif','.heic') # pictures Flow's own file field accepts
 UPLOAD_MAX=10*1024*1024 # limit of the browser's file_upload tool
@@ -164,6 +182,28 @@ def upload(paths):
         wrong+=bool(why); print(f'  NOT READY {f}: {why}' if why else f'  ready {f}')
     if wrong: sys.exit(1)
     print('\nRun this before EACH click on Upload, one picture at a time:\n'+(HERE/'flow-upload.js').read_text(encoding='utf-8').strip())
+
+def start(picture,size):
+    """A start frame in the exact video shape, so Flow does not crop or stretch it and the video's first frame matches the still."""
+    f=pathlib.Path(picture).expanduser().resolve(); a,b=map(int,size.split(':')); w,h=(1080,1080*b//a) if a<b else (1080*a//b,1080); im=Image.open(f).convert('RGB')
+    if b_:=bars(im): print(f'  LOOK: black bars at the edges ({b_}). The video will keep them')
+    out=f.with_name(f.stem+'-start.png'); ImageOps.fit(im,(w,h),Image.LANCZOS).save(out); print(f'  start frame {w}x{h}: {out}')
+    if min(im.size)<700: print(f'  LOOK: the still is only {im.width}x{im.height}, so the start will look soft')
+
+def clip(out,paths):
+    """Joins the parts of one video and files it only when it is whole and unchanged."""
+    parts={}; shas=set(); total=set()
+    for path in paths:
+        for sha,n,all_,data in re.findall(r'FLOWVID (\w{64}) (\d+)/(\d+) ([A-Za-z0-9+/=]+) FLOWVIDEND',pathlib.Path(path).read_text(encoding='utf-8')): parts[int(n)]=data; shas.add(sha); total.add(int(all_))
+    if not parts: sys.exit('NOT FILED: no whole part of a video in these answers. Collect again with __flow.clip(1)')
+    if len(shas)!=1: sys.exit('NOT FILED: these parts are from different videos')
+    if gone:=[n for n in range(1,max(total)+1) if n not in parts]: sys.exit(f'NOT FILED: part {", ".join(map(str,gone))} of {max(total)} is missing: __flow.clip({gone[0]})')
+    data=base64.b64decode(''.join(parts[n] for n in sorted(parts)))
+    if hashlib.sha256(data).hexdigest()!=shas.pop(): sys.exit('NOT FILED: the video arrived damaged. Collect it again')
+    if data[4:8]!=b'ftyp': sys.exit('NOT FILED: this is not an MP4 video')
+    f=pathlib.Path(out).expanduser().resolve(); f.parent.mkdir(parents=True,exist_ok=True)
+    if f.exists(): old=f.with_name(f'{f.stem}-old-{int(time.time())}{f.suffix}'); f.replace(old); print('  the older one is kept as',old.name)
+    f.write_bytes(data); print(f'  filed {f}  {len(data)/1048576:.1f} MB, whole')
 
 def account(email,use):
     """Remembers which Google account is the usual one by a fingerprint, so the address itself is never stored."""
@@ -182,6 +222,7 @@ def main():
     x=c.add_parser('ledger'); x.add_argument('--drop',nargs='+',type=int)
     x=c.add_parser('apply'); x.add_argument('wrong'); x.add_argument('fix'); x.add_argument('--covers',nargs='+',type=int,default=[])
     x=c.add_parser('upload'); x.add_argument('pictures',nargs='+')
+    x=c.add_parser('start'); x.add_argument('picture'); x.add_argument('--size',default='9:16',choices=('9:16','16:9')); x=c.add_parser('clip'); x.add_argument('out'); x.add_argument('--from',dest='source',nargs='+',required=True)
     x=c.add_parser('js'); x.add_argument('media',nargs='*')
     x=c.add_parser('file'); x.add_argument('folder'); x.add_argument('pairs',nargs='+'); x.add_argument('--from',dest='source',nargs='+')
     a=p.parse_args(); J=json.dumps
@@ -194,6 +235,8 @@ def main():
     if a.what=='ledger': learn.drop(a.drop) if a.drop else learn.show(); return
     if a.what=='apply': learn.apply(a.wrong,a.fix,a.covers); return
     if a.what=='upload': upload(a.pictures); return
+    if a.what=='start': start(a.picture,a.size); return
+    if a.what=='clip': clip(a.out,a.source); return
     if a.what=='js': print(collect_script(J([m[:8] for m in a.media]))); return
     folder=pathlib.Path(a.folder).expanduser().resolve(); orders=load(folder); results=folder/'flow/results'; ids={o['id'] for o in orders}
     pairs=[(x.split('=',1)[0],x.split('=',1)[1][:8]) for x in a.pairs if '=' in x] if a.what=='file' else []

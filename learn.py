@@ -3,7 +3,7 @@ Later, when the user asks, APPLY.md turns them into a tested patch of this copy.
 import concurrent.futures,datetime,json,os,pathlib,re,subprocess,sys
 
 HERE=pathlib.Path(__file__).resolve().parent; LEDGER=pathlib.Path(os.environ.get('FLOW_LEDGER') or HERE/'ledger.jsonl'); LOG=HERE/'MISTAKES.md'; SKILL=HERE/'SKILL.md'
-PATCHABLE=re.compile(r'(SKILL\.md|README\.md|MISTAKES\.md|flow\.py|flow-page\.json|flow-upload\.js|tests/(?!check_safe)[\w-]+\.py|example/[\w./-]+)$')
+PATCHABLE=re.compile(r'(SKILL\.md|ANIMATE\.md|README\.md|MISTAKES\.md|flow\.py|flow-page\.json|flow-upload\.js|tests/(?!check_safe)[\w-]+\.py|example/[\w./-]+)$')
 SWITCH=HERE/'learning.txt' # "on" or "off"; missing means the user was never told about it, and counts as off
 SKILL_MAX=17000 # characters; a skill that only grows gets skipped
 PRIVATE=((r'(/Users/|/home/|[A-Za-z]:\\|~/(?!\.claude/skills))','a folder on this computer'),(r'[\w.+-]+@[\w-]+\.\w+','an email address'))

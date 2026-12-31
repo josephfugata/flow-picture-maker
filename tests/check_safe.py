@@ -22,7 +22,7 @@ js={f.name:f.read_text(encoding='utf-8') for f in H.glob('*.js')}
 js['page scripts']=subprocess.run(['uv','run','-q','--script',str(H/'flow.py'),'tools'],capture_output=True,text=True,check=True).stdout
 for name,s in js.items():
     found=re.findall(r'document\.cookie|localStorage|indexedDB|cookieStore|XMLHttpRequest|WebSocket|EventSource|sendBeacon|\beval\(|new Function|\bimport\(|\.src ?=[^=]|clipboard|type=.password',s); say(not found,f'{name}: no cookies, stores, sockets, clipboard or made-up code',found or 'none')
-    to=re.findall(r'\bfetch\(([\w.]+)',s); say(set(to)<={'pic.src.replace','i.src.replace'},f'{name}: fetches only pictures on the page',to or 'nothing'); say(not re.search(r'https?://',s),f'{name}: names no address')
+    to=re.findall(r'\bfetch\(([\w.]+)',s); say(set(to)<={'pic.src.replace','i.src.replace','v.currentSrc'},f'{name}: fetches only pictures and the open video on the page',to or 'nothing'); say(not re.search(r'https?://',s),f'{name}: names no address')
 say({'learning.txt','ledger.jsonl','account.txt'}<=set((H/'.gitignore').read_text().split()),'the notes are kept out of git')
 tracked=subprocess.run(['git','-C',str(H),'ls-files'],capture_output=True,text=True).stdout.split(); say(not {'learning.txt','ledger.jsonl','account.txt'}&set(tracked),'and learning is not switched on for anyone by default')
 odd=[(f.name,hex(ord(c))) for f in H.rglob('*') if f.is_file() and '.git' not in f.relative_to(H).parts and f.suffix in ('.md','.py','.js','.json') for c in f.read_text(encoding='utf-8') if 0x200b<=ord(c)<=0x200f or 0x202a<=ord(c)<=0x202e or 0x2060<=ord(c)<=0x2064 or 0xe0000<=ord(c)<=0xe007f]; say(not odd,'no hidden characters in any text',odd or 'none')

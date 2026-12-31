@@ -15,17 +15,18 @@ There is no installer, background process, scheduled job or hook.
 - **Reads:** the orders file, the pictures you name for upload, the saved page answer, and its own files. When a picture was saved by hand, it looks in Downloads for a file with that picture's number.
 - **Writes in your picture folder:** Claude writes `flow/orders.json`. The tool writes `flow/results/`: the pictures, `made.json` (a list of them), `sheet.jpg` (an overview) and `old/`.
 - **Writes in its own folder:** `account.txt` (a fingerprint of the Google address used last, not the address), `learning.txt` (on or off), and `ledger.jsonl` only when learning is on. When you ask for improvements, also the skill's own files and `MISTAKES.md`. Claude may correct `flow-page.json` when Flow renames a button.
-- **Keeps on the Flow page:** the page's path and short trouble notes, in that tab's `sessionStorage`, until the tab closes.
+- **Keeps on the Flow page:** the page's path and short trouble notes, in that tab's `sessionStorage`, until the tab closes. When animating, also the credits spent in that tab.
 - **Never deletes your files.** A replaced picture moves to `flow/results/old/`.
 
 ## Network
 - The Python code makes no network calls and has no telemetry (tested). uv downloads the packages named above.
-- The page scripts fetch only pictures already shown on the Flow page, at the same address with the size ending changed to ask for the full picture (tested: nothing else is fetched). That is not Flow's Download button.
+- The page scripts fetch only pictures already shown on the Flow page, at the same address with the size ending changed to ask for the full picture, and the video that is open there, when one was animated (tested: nothing else is fetched). That is not Flow's Download button.
 - Prompts and the reference pictures you choose go to Google Flow, because that is the job. What Claude sees goes to Anthropic, as in any Claude session.
 
 ## What it leaves alone
 - It does not read cookies, passwords or saved sign-ins (tested). You sign in yourself.
 - **Stops:** `__flow.attached`, which the steps run right before every order, refuses when the page shows a robot check, a warning or a cost, or when the page check has not passed (tested in `check_tools.py`). An agent that skips the steps could still click Start, so this is a guard, not a lock.
+- **Credits:** pictures stop at any cost. Animating a still does cost credits: `__flow.video` needs a limit for the run, and `__flow.framed`, run right before each video, refuses a higher price or spending past that limit, also after a reload (tested in `check_video.py`). It uses credits the account has and never buys any.
 - It reads the Google address shown on the Flow page, to notice a wrong account.
 - It never commits by itself, and never pushes (tested). `flow.py apply` makes one local commit in the skill's folder, when you ask for improvements.
 

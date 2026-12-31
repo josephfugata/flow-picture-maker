@@ -13,5 +13,15 @@
  "add": "Add to prompt",
  "attached": "img[alt=\"Ingredient image\"]",
  "full": "=s0-l100",
- "min_pixels": 700000
+ "min_pixels": 700000,
+ "video": {
+  "checked": "Fri Jan 1, 2027",
+  "model": "Omni 1.2 Flash",
+  "family": "Select model family",
+  "chosen": ["Video", "Frames", "720p", "x1"],
+  "length": "Length\\s*(\\d+)\\s*Sec",
+  "first": "Start",
+  "last": "End",
+  "tile": "img[alt=\"Generated video thumbnail\"]"
+ }
 }

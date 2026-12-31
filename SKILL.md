@@ -1,6 +1,6 @@
 ---
 name: flow-picture-maker
-description: Makes a set of pictures in Google Flow through Claude's built-in browser, from a list of picture orders: sends the prompts, attaches references so characters stay the same, collects the full-size files with no Save window, and names them. Use when the user asks to make pictures with Google Flow or Nano Banana, to fulfil a flow/orders.json, or to keep one character the same across many pictures.
+description: Makes a set of pictures in Google Flow through Claude's built-in browser, from a list of picture orders: sends the prompts, attaches references so characters stay the same, collects the full-size files with no Save window, and names them. Also animates a still into a short video that starts on that picture, within a credit limit. Use when the user asks to make pictures with Google Flow or Nano Banana, to animate a still frame or picture in Flow, to fulfil a flow/orders.json, or to keep one character the same across many pictures.
 ---
 
 # Flow Picture Maker
@@ -13,7 +13,9 @@ Once this is running, the user should not be needed. Ask nothing you can decide,
 - **Problems are yours:** use `flow.py known`, then the steps below. At most two redos of one picture; then keep the best and say what is still off.
 - **A refused subject or a missing model:** take the closest one that Flow accepts at 0 credits, go on with the rest, and say so at the end.
 - **Don't end your turn while pictures are being made.** Wait in the browser and look again.
-- **Only these need the user:** signing in or switching the Google account, a robot check or warning, a credit cost, and Flow's own terms or rights questions. Say it in one line, finish whatever can go on without it, and never work around it.
+- **Only these need the user:** signing in or switching the Google account, a robot check or warning, a credit cost (except an animation they or their project's rules asked for, within its limit), and Flow's own terms or rights questions. Say it in one line, finish whatever can go on without it, and never work around it.
+
+**Asked to animate a still, or to make a video from a picture?** Follow [ANIMATE.md](ANIMATE.md): how to direct the shot, the prompt, the spending limit, collecting and the edit.
 
 ## 1. Write the orders
 `<folder>/flow/orders.json`, shaped like `example/flow/orders.json`:
