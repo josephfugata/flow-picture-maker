@@ -29,7 +29,8 @@ In a tall 9:16 picture, moves in depth, up and down read best; sideways moves re
 In this order, 90 to 150 words, plain words:
 > One continuous shot, no cuts, starting exactly on this picture. [Who, by clothes and body, and which side we see] is [the frozen moment]. Right away [the action, beat by beat]. [What the world does]. The camera [move, direction, speed, how close], so [he] stays large in the centre. Extremely fast from the first frame. [What never shows or changes.] No text, no other people. Sound: [two or three real sounds], no music, no voice.
 
-- **Name clothes, never a character or a real person.** "A fictional runner in a full red bodysuit and full head mask" passed where "red-suited speedster" and "violent speed" were blocked as "may include a prominent person". Flow says it refunds a blocked try; read the balance to be sure.
+- **Name clothes, never a character or a real person.** "A fictional runner in a full red bodysuit and full head mask" passed where "red-suited speedster" and "violent speed" were blocked as "may include a prominent person". Two blocked tries on Jan 1, 2027 were not charged; read the balance to be sure.
+- **The face decides more than the words.** The same shot was blocked with a bare-faced hero and with a closed suit of armour, and passed with a full cloth mask. When the subject can be chosen, choose one with a full mask or seen from behind. Blocked twice: change the still, not the wording again.
 - **A loop, or a clip that must return to the still:** leave Flow's End frame empty and play your copy backwards in the edit. The return is then exact and all the seconds go to the action. Choose an action that also looks good in reverse: water, dust, sparks and speed do; a finished flip or talking does not.
 
 ## 3. Make it
@@ -49,7 +50,7 @@ In this order, 90 to 150 words, plain words:
 4. `flow.py clip <folder>/hero.mp4 --from <file 1> <file 2>`. It refuses a missing or damaged part.
 
 ## 5. Look before you use it
-Make a sheet of 8 frames a second (`ffmpeg -i hero.mp4 -vf "fps=8,scale=150:-1,tile=12x2" -frames:v 1 sheet.png`) and check: the first frame is the still; the side, clothes, hands and number of people hold; the action is there and early; the subject grew; nothing froze at the end.
+Make a sheet of 8 frames a second (`ffmpeg -i hero.mp4 -vf "fps=8,scale=150:-1,tile=12x2" -frames:v 1 sheet.png`) and check: the first frame is the still; frames 2 to 6 go on from it (something big can change place at once: hide that jump inside a fast zoom, or start the cut later); the side, clothes, hands and number of people hold; the action is there and early; the subject grew; nothing froze at the end.
 **One redo at most,** and only after changing the words that caused the fault. Still off: use the best part, or the still.
 
 ## 6. Direct it again in the edit
