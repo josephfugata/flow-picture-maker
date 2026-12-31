@@ -13,7 +13,7 @@ Once this is running, the user should not be needed. Ask nothing you can decide,
 - **Problems are yours:** use `flow.py known`, then the steps below. At most two redos of one picture; then keep the best and say what is still off.
 - **A refused subject or a missing model:** take the closest one that Flow accepts at 0 credits, go on with the rest, and say so at the end.
 - **Don't end your turn while pictures are being made.** Wait in the browser and look again.
-- **Only these need the user:** signing in or switching the Google account, a robot check or warning, a credit cost (except an animation they or their project's rules asked for, within its limit), and Flow's own terms or rights questions. Say it in one line, finish whatever can go on without it, and never work around it.
+- **Only these need the user:** saying which Google account to use (step 2, always, before anything else), signing in or switching to it, a robot check or warning, a credit cost (except an animation they or their project's rules asked for, within its limit), and Flow's own terms or rights questions. Say it in one line, finish whatever can go on without it, and never work around it.
 
 **Asked to animate a still, or to make a video from a picture?** Follow [ANIMATE.md](ANIMATE.md): how to direct the shot, the prompt, the spending limit, collecting and the edit.
 
@@ -36,9 +36,10 @@ Once this is running, the user should not be needed. Ask nothing you can decide,
 ## 2. Open Flow
 1. Open `https://flow.google.com` in the built-in browser and set the page to 1280x900 with `resize_window`. The user may resize the panel while you work, and Flow then rearranges itself.
 2. **The right Google account.** `find` "Google Account" and run `flow.py account "<the address in it>"`.
-   - `SAME` or `FIRST`: go on without a word.
-   - `DIFFERENT`: if the user named this account, or it plainly belongs to this job, run it again with `--use`. Otherwise ask them to switch in the pane.
-   - The user named another account than the one shown: ask them to switch, then run it with `--use`.
+   - **Always ask which account to use,** once per run, before making or uploading anything, and wait. Offer the one that is open (`SAME` means it was also used last time) and any others the page lists. Being open or used last time is not an answer.
+   - Don't ask again only when the user named the account in this request, or the project's own rules name it. Then say which one you are using.
+   - The answer is the account shown: run it again with `--use`, and go on.
+   - Another one: switch to it in the pane, or ask them to sign in to it, then run it with `--use`. Never sign out or remove an account.
 3. **A sign-in page:** show the pane, say in one line which account to sign in to, and never type for them. Then keep looking every 30 seconds for up to 10 minutes and go on by yourself once they are in; they don't have to tell you. The browser keeps the sign-in, so this is normally once.
 4. Make a new project. Leave the user's other projects alone.
 

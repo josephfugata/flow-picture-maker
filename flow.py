@@ -18,7 +18,7 @@
   flow.py known "WORDS"                      fixes that already worked for a trouble like this; ask before a second try
   flow.py caught "WHAT" ["FIX"] [--why "CAUSE"] [--tries N]
                                              adds one line to the ledger on this computer; the tool also adds what it notices by itself
-  flow.py account EMAIL [--use]              is this the Google account used last time? Keeps only a fingerprint of it; --use makes it the usual one
+  flow.py account EMAIL [--use]              is this the Google account used last time? Keeps only a fingerprint of it; --use once the user has named it
   flow.py learning [on|off]                  whether trouble is noted at all; off until the user says yes
   flow.py ledger [--drop N ...]              what was caught and not applied yet
   flow.py apply "WHAT" "FIX" [--covers N ...]  later, on request (APPLY.md): tests your change to this skill, commits it and closes those numbers
@@ -209,7 +209,8 @@ def account(email,use):
     """Remembers which Google account is the usual one by a fingerprint, so the address itself is never stored."""
     f=HERE/'account.txt'; new=hashlib.sha256(email.strip().lower().encode()).hexdigest()[:16]; old=f.read_text(encoding='utf-8').strip() if f.exists() else ''
     if use or not old: f.write_text(new+'\n',encoding='utf-8')
-    print('SAME ACCOUNT: go on' if old==new else 'NOW THE USUAL ACCOUNT: go on' if use else 'DIFFERENT ACCOUNT from last time: see SKILL.md, step 2' if old else 'FIRST ACCOUNT: go on, and name it in your last message')
+    ask='ASK THE USER which account to use, unless they or the project already named it; then run this again with --use'
+    print('NOW THE USUAL ACCOUNT: go on' if use else 'SAME ACCOUNT as last time. '+ask if old==new else 'DIFFERENT ACCOUNT from last time. '+ask if old else 'FIRST ACCOUNT. '+ask)
 
 def main():
     for s in (sys.stdout,sys.stderr): s.reconfigure(encoding='utf-8')

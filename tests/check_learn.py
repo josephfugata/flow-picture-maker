@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory() as d:
     got.write_text(f'FLOWPIC aaaaaaaa {a}\\nFLOWPIC bbbbbbbb {a}'+end.format(2)); c,o=flow('file',film,'01-a=aaaaaaaa','02-b=bbbbbbbb','--from',got); say('EXPLAIN' in o and 'caught "a picture had to be made again"' in o and 'MENTION' not in o,'the end of a run asks for causes',o)
     (d/'learning.txt').unlink(); c,o=flow('file',film,'01-a=aaaaaaaa','--from',got); say('MENTION LEARNING' in o and 'EXPLAIN' not in o,'never told: mentioned',o); c,o=flow('file',film,'01-a=aaaaaaaa','--from',got); say('MENTION' not in o and 'EXPLAIN' not in o,'mentioned only once, and still off',o); c,o=flow('apply','a','b'); say(c and 'learning is off' in o,'off: the skill does not change itself',o); flow('learning','on')
     for a,want in ((('Bob@example.com',),'FIRST'),(('bob@example.com ',),'SAME'),(('eve@example.com',),'DIFFERENT'),(('bob@example.com',),'SAME'),(('eve@example.com','--use'),'NOW THE USUAL'),(('eve@example.com',),'SAME')): c,o=flow('account',*a); say(o.startswith(want),'account '+' '.join(a),o)
+    for a in (('bob@example.com',),('eve@example.com',)): c,o=flow('account',*a); say('ASK THE USER' in o,'account: asks even when it is the same as last time')
     say('@' not in (d/'account.txt').read_text(),'the address is not stored')
     # applying
     n=count(); c,o=flow('apply','a','b'); say(c and 'no file was changed' in o,'applying needs a change',o); text=S.read_text()

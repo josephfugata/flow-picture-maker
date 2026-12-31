@@ -74,7 +74,7 @@ Claude writes the orders in `flow/orders.json`, opens Flow, asks you to sign in 
 
 ## What it needs from you
 Say what you want, then leave it alone. Claude decides the small things, repairs what goes wrong, and tells you at the end what it chose.
-- **Sign in to Google once,** in Claude's own browser. It carries on by itself when you are in. It remembers which account you used, as a fingerprint and not the address, and asks only if a different one shows up. To pick one, name it: "use my work account".
+- **Sign in to Google once,** in Claude's own browser. It carries on by itself when you are in. It remembers which account you used, as a fingerprint and not the address, and it asks which account to use at the start of every run. To skip the question, name it: "use my work account".
 - **Allow it once.** The first time, Claude Code asks if it may open `flow.google.com` and run `flow.py`. If you trust the skill, choose the option that remembers your answer. The skill never changes these permissions by itself.
 - **It stops for you only** at a robot check or warning, a credit cost for pictures, or Google's own terms questions.
 

@@ -27,7 +27,7 @@ There is no installer, background process, scheduled job or hook.
 - It does not read cookies, passwords or saved sign-ins (tested). You sign in yourself.
 - **Stops:** `__flow.attached`, which the steps run right before every order, refuses when the page shows a robot check, a warning or a cost, or when the page check has not passed (tested in `check_tools.py`). An agent that skips the steps could still click Start, so this is a guard, not a lock.
 - **Credits:** pictures stop at any cost. Animating a still does cost credits: `__flow.video` needs a limit for the run, and `__flow.framed`, run right before each video, refuses a higher price or spending past that limit, also after a reload (tested in `check_video.py`). It uses credits the account has and never buys any.
-- It reads the Google address shown on the Flow page, to notice a wrong account.
+- It reads the Google address shown on the Flow page, to notice a wrong account, and asks which account to use before each run.
 - It never commits by itself, and never pushes (tested). `flow.py apply` makes one local commit in the skill's folder, when you ask for improvements.
 
 ## Parts that deserve a closer look
