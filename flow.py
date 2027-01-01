@@ -7,7 +7,7 @@
 
   flow.py plan FOLDER [--redo ID ...]        the missing orders in sending order, each prompt ready to paste as one JSON string
   flow.py check [SIZE]                       a page script that answers FLOW OK, FLOW CHANGED or FLOW STOP; run it before making pictures
-  flow.py tools                              one page script to run once per page load; it adds the short commands __flow.check('16:9'), __flow.list(),
+  flow.py tools                              one page script to run once per page load; it adds the short commands __flow.check('16:9'), __flow.list(), __flow.balance(),
                                              __flow.attach('NAME'), __flow.attached(1) and __flow.pics('ID','ID'), so nothing long is typed again
   flow.py upload PICTURE ...                 checks pictures from this computer, then prints the page script to run before each click on Upload
   flow.py js [MEDIA ...]                     a page script that hands over the full pictures with no Save window (all, or only these)
@@ -18,7 +18,10 @@
   flow.py known "WORDS"                      fixes that already worked for a trouble like this; ask before a second try
   flow.py caught "WHAT" ["FIX"] [--why "CAUSE"] [--tries N]
                                              adds one line to the ledger on this computer; the tool also adds what it notices by itself
-  flow.py account EMAIL [--use]              is this the Google account used last time? Keeps only a fingerprint of it; --use once the user has named it
+  flow.py account EMAIL [--credits N] [--need N] [--resets "WHEN"] [--use | --backup | --switch]
+                                             is this the Google account used last time, and are its credits enough? Keeps only a fingerprint of it.
+                                             --use: the user named it for this run; --backup: the user approved it for when credits run out;
+                                             --switch: may this run move to it without asking? Only a backup approved in the last 24 hours
   flow.py learning [on|off]                  whether trouble is noted at all; off until the user says yes
   flow.py ledger [--drop N ...]              what was caught and not applied yet
   flow.py apply "WHAT" "FIX" [--covers N ...]  later, on request (APPLY.md): tests your change to this skill, commits it and closes those numbers
@@ -135,12 +138,17 @@ def collect_script(want): return COLLECT.replace('__WANT__',want).replace('__PIC
 TOOLS='''(()=>{const count=()=>document.querySelectorAll(__ATTACHED__).length;
 const log=x=>{const k='__flowlog',a=JSON.parse(sessionStorage.getItem(k)||'[]'); if(x&&!a.includes(x)) a.push(x); sessionStorage.setItem(k,JSON.stringify(x===null?[]:a)); return a};
 if(sessionStorage.getItem('__flowpage')===location.pathname) log('the page was reloaded during the run'); sessionStorage.setItem('__flowpage',location.pathname);
-let miss=0, passed=false, unit=0, cap=0, film=false, used=+(sessionStorage.getItem('__flowused')||0), want='', held=null; const failed=[], V=__VIDEO__, flat=e=>(e.innerText||e.textContent||'').replace(/\\s+/g,' ').trim(), shown=e=>e.getClientRects().length>0;
+let miss=0, passed=false, unit=0, cap=0, film=false, have=null, used=+(sessionStorage.getItem('__flowused')||0), want='', held=null; const failed=[], V=__VIDEO__, A=__ACCOUNT__, flat=e=>(e.innerText||e.textContent||'').replace(/\\s+/g,' ').trim(), shown=e=>e.getClientRects().length>0;
 const guard=()=>{const no=x=>{passed=false; throw new Error('FLOW STOP: '+x+'. Do not send')}, t=document.body.innerText, c=t.match(new RegExp(__CREDITS__));
  if([...document.querySelectorAll('iframe')].some(f=>/captcha|challenge/i.test(f.src+f.title)&&!/\\/anchor\\?/.test(f.src)&&f.offsetHeight>100&&getComputedStyle(f).visibility!=='hidden')) no('a robot check is on the page');
  if(/unusual activity|I.m not a robot/i.test(t)) no('Flow warns about unusual activity'); if(c&&+c[1]>unit) no('a picture now costs '+c[1]+' credits');
  if(!passed) no('the page check has not passed yet, run __flow.check first')};
 window.__flow={check:async S=>{unit=0; film=false; const r=await __CHECK__; passed=r.startsWith('FLOW OK'); if(/STOP|found |collecting/.test(r)) log('page check: '+r.replace(/[^\\w .:%-]/g,' ').slice(0,110)); return r},
+balance:async()=>{have=null; const S=ms=>new Promise(r=>setTimeout(r,ms)), by=n=>[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===n&&shown(e)), stop=x=>{throw new Error('BALANCE NOT READ: '+x)};
+ let p=by(A.panel); if(!p){const o=by(A.open); if(!o) stop('no button "'+A.open+'" here. It is only inside a project: open any project first'); o.click()}
+ let t='', m=null; for(let k=0;k<20&&!m;k++){await S(500); p=by(A.panel); t=p?p.innerText:''; m=t.match(new RegExp(A.credits))}
+ const who=t.match(/[^\\s@]+@[^\\s@]+/), when=t.match(new RegExp(A.resets)); by(A.close)?.click(); for(let k=0;k<10&&by(A.panel);k++) await S(300);
+ if(!m||!who) stop('the account panel shows no '+(who?'credit line':'address')); have=+m[1].replace(/\\D/g,''); return 'BALANCE: '+who[0]+' has '+have+' credits'+(when?', resets '+when[1].trim():'')},
 pics:async(...W)=>{const r=await __COLLECT__, a=log(); log(null); return r+(a.length?'\\nFLOWLOG '+a.join(', '):'')},
 attached:n=>{if(film) throw new Error('FLOW STOP: these are video settings, so use __flow.framed(). Do not send'); guard(); const c=count(); miss=c===n?0:miss+1; if(miss>1) log('a reference did not attach after two tries'); if(c!==n) throw new Error('attached: '+c+', expected '+n+'. Do not send'); return 'attached: '+c},
 attach:async(name,slot)=>{guard(); const S=ms=>new Promise(r=>setTimeout(r,ms)), vis=e=>e.getClientRects().length>0, was=count(), stop=x=>{throw new Error(x+'. Do not send')};
@@ -156,12 +164,13 @@ video:async({size='9:16',seconds=3,credits}={})=>{passed=false; unit=0; film=fal
  const m=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===V.family&&shown(e)); if(!m||!flat(m).startsWith(V.model)) bad.push('model shows "'+(m?flat(m):'nothing')+'", expected '+V.model);
  if(!n||+n[1]!==seconds) bad.push('length shows '+(n?n[1]:'nothing')+', expected '+seconds+' seconds'); if(!c) bad.push('credit line not found');
  if(bad.length) return 'VIDEO CHANGED: '+bad.join(' ; '); if(used+ +c[1]>credits) stop('one video costs '+c[1]+' credits and '+used+' of the allowed '+credits+' are used');
- unit=+c[1]; cap=credits; want=seconds+'s'; passed=film=true; guard(); return 'VIDEO OK: '+unit+' credits each, '+Math.floor((cap-used)/Math.max(unit,1))+' allowed in this run'},
+ if(+c[1]&&have===null) stop('read the credits of this account first: close the panel and run __flow.balance()'); if(+c[1]&&+c[1]>have) stop('OUT OF CREDITS: this account has '+have+' left and one video costs '+c[1]+'. See "When credits run out" in SKILL.md');
+ unit=+c[1]; cap=credits; want=seconds+'s'; passed=film=true; guard(); return 'VIDEO OK: '+unit+' credits each, '+Math.floor(Math.min(cap-used,unit?have:cap)/Math.max(unit,1))+' allowed in this run'},
 frame:name=>window.__flow.attach(name,V.first),
 framed:()=>{const stop=x=>{throw new Error('FLOW STOP: '+x+'. Do not send')}; if(!film) stop('run __flow.video first, with the settings panel open'); guard();
  const s=[...document.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===__SETTINGS__&&shown(e)), g=s?flat(s):''; if(!g.startsWith('Video')||!g.split(/[^\\w]+/).includes(want)||!/x1$/.test(g)) stop('the settings now read "'+g+'"');
  const slot=x=>[...document.querySelectorAll('button')].some(e=>shown(e)&&flat(e)===x); if(count()!==1||slot(V.first)||!slot(V.last)) stop('only the start frame should be filled, and '+count()+' frames are');
- if(used+unit>cap) stop('this would pass the '+cap+' credits the user allowed'); used+=unit; sessionStorage.setItem('__flowused',used); return 'framed: start frame set | '+unit+' credits, '+used+' of '+cap+' used'},
+ if(used+unit>cap) stop('this would pass the '+cap+' credits the user allowed'); if(unit&&unit>have) stop('OUT OF CREDITS: this account has '+have+' left and one video costs '+unit+'. See "When credits run out" in SKILL.md'); if(unit) have-=unit; used+=unit; sessionStorage.setItem('__flowused',used); return 'framed: start frame set | '+unit+' credits, '+used+' of '+cap+' used'},
 clip:async(part=1)=>{const v=[...document.querySelectorAll('video')].find(e=>e.currentSrc); if(!v) throw new Error('no video is open: click its tile first');
  if(held?.src!==v.currentSrc){let q; try{q=await fetch(v.currentSrc)}catch(e){throw new Error('this is only the preview: click the tile again until the address has /edit/ in it')} if(!q.ok) throw new Error('the page would not give the video: '+q.status); const b=await q.arrayBuffer(), h=new Uint8Array(await crypto.subtle.digest('SHA-256',b)); const d=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(new Blob([b]))});
   held={src:v.currentSrc,sha:[...h].map(x=>x.toString(16).padStart(2,'0')).join(''),data:d.slice(d.indexOf(',')+1)}}
@@ -169,7 +178,7 @@ clip:async(part=1)=>{const v=[...document.querySelectorAll('video')].find(e=>e.c
 making:()=>[...document.querySelectorAll('[role=group]')].filter(g=>!g.querySelector(__PICTURE__)).map(g=>[(g.innerText||'').match(/\\d+%|Queued|Failed/i)?.[0],(g.getAttribute('aria-label')||'').slice(0,60)]).filter(x=>x[0]).map(([s,l])=>{if(!/failed/i.test(s)) return 'NOT DONE YET '+s+' '+l+'\\n'; if(!failed.includes(l)){failed.push(l); log('Flow refused or failed a picture: '+l.replace(/[^\\w .-]/g,' '))} return 'FAILED, will not come '+l+'\\n'}).join(''),
 list:()=>window.__flow.making()+[...document.querySelectorAll(V.tile)].map(i=>'VIDEO READY '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')+'\\n').join('')+[...document.querySelectorAll(__PICTURE__)].map(i=>i.dataset.mediaId.slice(0,8)+' '+(i.closest('[role=group]')?.getAttribute('aria-label')||'')).join('\\n')+((b=>b&&b.scrollHeight>b.clientHeight+300)(__SCROLLER__)?'\\nmore may be further down the page':'')+'\\nattached: '+count()};
 return 'FLOW TOOLS READY'})()'''
-def tools(): return TOOLS.replace('__VIDEO__',json.dumps(PAGE['video'])).replace('__SETTINGS__',json.dumps(PAGE['settings'])).replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CREDITS__',json.dumps(PAGE['credits'])).replace('__BOX__',json.dumps(PAGE['box'])).replace('__INGREDIENTS__',json.dumps(PAGE['ingredients'])).replace('__ADD__',json.dumps(PAGE['add'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
+def tools(): return TOOLS.replace('__VIDEO__',json.dumps(PAGE['video'])).replace('__ACCOUNT__',json.dumps(PAGE['account'])).replace('__SETTINGS__',json.dumps(PAGE['settings'])).replace('__ATTACHED__',json.dumps(PAGE['attached'])).replace('__CREDITS__',json.dumps(PAGE['credits'])).replace('__BOX__',json.dumps(PAGE['box'])).replace('__INGREDIENTS__',json.dumps(PAGE['ingredients'])).replace('__ADD__',json.dumps(PAGE['add'])).replace('__CHECK__',check_script("(S||'')")).replace('__COLLECT__',collect_script('W.map(x=>x.slice(0,8))')).replace('__PICTURE__',json.dumps(PAGE['picture'])).replace('__SCROLLER__',SCROLLER)
 
 UPLOAD_TYPES=('.png','.jpg','.jpeg','.webp','.gif','.heif','.heic') # pictures Flow's own file field accepts
 UPLOAD_MAX=10*1024*1024 # limit of the browser's file_upload tool
@@ -205,12 +214,34 @@ def clip(out,paths):
     if f.exists(): old=f.with_name(f'{f.stem}-old-{int(time.time())}{f.suffix}'); f.replace(old); print('  the older one is kept as',old.name)
     f.write_bytes(data); print(f'  filed {f}  {len(data)/1048576:.1f} MB, whole')
 
-def account(email,use):
-    """Remembers which Google account is the usual one by a fingerprint, so the address itself is never stored."""
-    f=HERE/'account.txt'; new=hashlib.sha256(email.strip().lower().encode()).hexdigest()[:16]; old=f.read_text(encoding='utf-8').strip() if f.exists() else ''
-    if use or not old: f.write_text(new+'\n',encoding='utf-8')
-    ask='ASK THE USER which account to use, unless they or the project already named it; then run this again with --use'
-    print('NOW THE USUAL ACCOUNT: go on' if use else 'SAME ACCOUNT as last time. '+ask if old==new else 'DIFFERENT ACCOUNT from last time. '+ask if old else 'FIRST ACCOUNT. '+ask)
+RUN_HOURS=24 # an approval is for one run, so it does not outlive a day
+
+def account(email,use=False,backup=False,switch=False,credits=None,need=None,resets=''):
+    """Is this the right Google account, and does it have enough credits? Accounts are kept as fingerprints, so no address is ever stored."""
+    f=HERE/'account.txt'; r=HERE/'run.json'; me=hashlib.sha256(email.strip().lower().encode()).hexdigest()[:16]; old=f.read_text(encoding='utf-8').strip() if f.exists() else ''
+    run=json.loads(r.read_text(encoding='utf-8')) if r.exists() else {}
+    if time.time()-run.get('at',0)>RUN_HOURS*3600: run={}
+    known=run.get('accounts',{})
+    if switch:
+        if me not in known: sys.exit('NOT APPROVED for this run. Do not use this account. ASK THE USER; if they are away, finish what costs no credits and ask in the last message')
+        if credits is not None: known[me]=credits; r.write_text(json.dumps(run),encoding='utf-8')
+        if credits is not None and credits<(need or 1): sys.exit(f'APPROVED, but it has only {credits} credits, {need or 1} needed. Try the next approved account, or go on without credits')
+        print('APPROVED for this run: go on with this account'); return
+    if backup:
+        if not known: sys.exit('Name the main account first: flow.py account EMAIL --use')
+        if credits is None: sys.exit('Read its credits first, in its own Flow page: __flow.balance(). A backup that was never opened may not be signed in')
+        known[me]=credits; need=run.get('need') if need is None else need
+    elif use:
+        f.write_text(me+'\n',encoding='utf-8'); run={'at':time.time(),'need':need,'accounts':{me:credits}}; known=run['accounts']
+    elif not old: f.write_text(me+'\n',encoding='utf-8')
+    if use or backup: run['need']=need; r.write_text(json.dumps(run),encoding='utf-8')
+    if use: print('NOW THE USUAL ACCOUNT: go on')
+    elif backup: print('BACKUP APPROVED for this run')
+    else: print(('SAME ACCOUNT as last time. ' if old==me else 'DIFFERENT ACCOUNT from last time. ' if old else 'FIRST ACCOUNT. ')+'ASK THE USER which account to use, unless they or the project already named it; then run this again with --use')
+    if need is None or credits is None: return
+    total=sum(v or 0 for v in known.values()) if backup else credits; when=f' They reset {resets}.' if resets else ''
+    if total>=need: print(f'ENOUGH CREDITS: {total} here, {need} needed for the whole job')
+    else: print(f'NOT ENOUGH CREDITS: {total} here, {need} needed for the whole job, {need-total} short.{when} ASK NOW whether this is the right account, and offer to switch or to add a backup account')
 
 def main():
     for s in (sys.stdout,sys.stderr): s.reconfigure(encoding='utf-8')
@@ -219,7 +250,7 @@ def main():
     x=c.add_parser('check'); x.add_argument('size',nargs='?',default='')
     c.add_parser('tools'); x=c.add_parser('caught',aliases=['mistake']); x.add_argument('wrong'); x.add_argument('fix',nargs='?',default=''); x.add_argument('--why',default=''); x.add_argument('--tries',type=int,default=0)
     x=c.add_parser('known'); x.add_argument('words',nargs='+'); x=c.add_parser('learning'); x.add_argument('to',nargs='?',choices=('on','off'))
-    x=c.add_parser('account'); x.add_argument('email'); x.add_argument('--use',action='store_true')
+    x=c.add_parser('account'); x.add_argument('email'); x.add_argument('--credits',type=int); x.add_argument('--need',type=int); x.add_argument('--resets',default=''); g=x.add_mutually_exclusive_group(); [g.add_argument('--'+k,action='store_true') for k in ('use','backup','switch')]
     x=c.add_parser('ledger'); x.add_argument('--drop',nargs='+',type=int)
     x=c.add_parser('apply'); x.add_argument('wrong'); x.add_argument('fix'); x.add_argument('--covers',nargs='+',type=int,default=[])
     x=c.add_parser('upload'); x.add_argument('pictures',nargs='+')
@@ -231,7 +262,7 @@ def main():
     if a.what=='tools': print(tools()); return
     if a.what in ('caught','mistake'): learn.caught(a.wrong,fix=a.fix,why=a.why,tries=a.tries); return
     if a.what=='known': learn.known(' '.join(a.words)); return
-    if a.what=='account': account(a.email,a.use); return
+    if a.what=='account': account(a.email,a.use,a.backup,a.switch,a.credits,a.need,a.resets); return
     if a.what=='learning': learn.switch(a.to); return
     if a.what=='ledger': learn.drop(a.drop) if a.drop else learn.show(); return
     if a.what=='apply': learn.apply(a.wrong,a.fix,a.covers); return

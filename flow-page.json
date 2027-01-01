@@ -14,6 +14,14 @@
  "attached": "img[alt=\"Ingredient image\"]",
  "full": "=s0-l100",
  "min_pixels": 700000,
+ "account": {
+  "checked": "Fri Jan 1, 2027",
+  "open": "Account details",
+  "panel": "Account settings",
+  "close": "Close account panel",
+  "credits": "([\\d,.]+)\\s+Google Flow credits?",
+  "resets": "Resets ([^\\n]+)"
+ },
  "video": {
   "checked": "Fri Jan 1, 2027",
   "model": "Omni 1.2 Flash",

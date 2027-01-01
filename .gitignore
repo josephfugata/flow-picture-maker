@@ -2,6 +2,7 @@ results/
 ledger.jsonl
 learning.txt
 account.txt
+run.json
 __pycache__/
 .DS_Store
 .env*

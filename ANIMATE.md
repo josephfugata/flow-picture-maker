@@ -34,14 +34,23 @@ In this order, 90 to 150 words, plain words:
 - **Describe every big thing where the still already has it,** or the video moves it on its second frame. "A mat falls from above" sent a mat that was already on his back up into the sky. What kept it in place, twice out of two (Jan 1, 2027): "is **already** leaning just above him: its high end goes out at the left edge, its low end at the right edge", "in the first moments it stays at exactly this place, size and angle", "it moves **only because** the hands push it", "nothing drops in from the sky".
 - **A loop, or a clip that must return to the still:** leave Flow's End frame empty and play your copy backwards in the edit. The return is then exact and all the seconds go to the action. Choose an action that also looks good in reverse: water, dust, sparks and speed do; a finished flip or talking does not.
 
+### The helix: a frozen subject, a travelling camera, a changing world
+The strongest shot so far (Jan 1, 2027, passed on the first try, 3 seconds). The subject stays in the still's pose, so it also plays backwards cleanly. Fill in the brackets:
+> One continuous shot, no cuts, starting exactly on this picture. [Who, by clothes and body, and which side we see] is already [the frozen moment]. Time is almost stopped: [he] stays floating in the same place and the same pose. Only the camera travels. From the first frame it glides in one smooth helix, a corkscrew path: it circles around [him] to the [right] in a wide half circle while it steadily climbs and pulls back, always aimed at [him], [he] stays in the centre of the picture. Strong depth: [near things, far things] slide past behind [him]. As the camera circles, the world gradually changes around [him]: [the sky becomes ...], and [the place's own material] lifts in a huge ring of ribbons and pieces that winds up around [him] like a helix. The change is gradual and smooth, no flash, no sudden jump. Photorealistic, big film lighting. No text, no other people. Sound: [a rising rumble and the material's sound], no music, no voice.
+
+- **Change the world each time.** Seen working: lake, water ribbons, ember storm. Ideas, not tried yet: snow and ice shards under a green aurora; sand under a violet eclipse; leaves and soil under a golden storm; street dust and sparks under a red moon.
+- Expect about a quarter circle, hardly any pull-back, and a last 0.4 seconds that barely move: leave those out.
+- The camera reaches the face, so a full mask matters even more here.
+- **Edit:** one speed curve without corners: quick out, slow motion on the biggest strike, a fast whip back that eases onto the first frame, about 2.3 seconds in all.
+
 ## 3. Make it
 1. `flow.py start hero.jpg --size 9:16` writes `hero-start.png` in the exact video shape. Upload it (`SKILL.md`, "A reference from the user's computer").
-2. **Balance:** click "Account details" and read "N Google Flow credits", then press Escape. Fewer than one video costs: make nothing, say the balance and the reset date, and go on with the still.
+2. **Balance:** `await __flow.balance()`, after every page load; `__flow.video` refuses without it. Fewer credits than one video costs: follow "When credits run out" in `SKILL.md`.
 3. Click "Settings trigger" and choose Video, **Frames** (not Ingredients), the shape, Omni 1.2 Flash, 720p, the Length slider at 3 Sec, and x1. They stay chosen for the next video.
-4. **With the panel open:** `await __flow.video({size:'9:16',seconds:3,credits:18})`. `credits` is the most this run may spend: what the user allowed, never more than the balance. No figure from the user: one video and one redo.
+4. **With the panel open:** `await __flow.video({size:'9:16',seconds:3,credits:18})`. `credits` is the most this run may spend, over all its accounts: what the user allowed. No figure from the user: one video and one redo, times the videos asked for. The balance of the open account is a second limit that the tool keeps by itself.
    - `VIDEO OK`: press Escape. `VIDEO CHANGED`: select what it names and run it again. `FLOW STOP`: send nothing.
 5. `form_input` the whole prompt, wait 2 seconds, then `await __flow.frame('hero-start')`.
-6. `__flow.framed()`, then "Start generation", in one batch. It refuses a missing start frame, a filled end frame, changed settings, a higher price or spending past the limit. It counts one video each time it passes, so run it only right before a send.
+6. `__flow.framed()`, then "Start generation", in one batch. It refuses a missing start frame, a filled end frame, changed settings, a higher price, or spending past the limit or the balance. It counts one video each time it passes, so run it only right before a send.
 7. The box and the start frame clear after sending. For the next one, repeat 5 and 6.
 
 ## 4. Collect

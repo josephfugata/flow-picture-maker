@@ -14,7 +14,7 @@ There is no installer, background process, scheduled job or hook.
 ## What it reads and writes
 - **Reads:** the orders file, the pictures you name for upload, the saved page answer, and its own files. When a picture was saved by hand, it looks in Downloads for a file with that picture's number.
 - **Writes in your picture folder:** Claude writes `flow/orders.json`. The tool writes `flow/results/`: the pictures, `made.json` (a list of them), `sheet.jpg` (an overview) and `old/`.
-- **Writes in its own folder:** `account.txt` (a fingerprint of the Google address used last, not the address), `learning.txt` (on or off), and `ledger.jsonl` only when learning is on. When you ask for improvements, also the skill's own files and `MISTAKES.md`. Claude may correct `flow-page.json` when Flow renames a button.
+- **Writes in its own folder:** `account.txt` (a fingerprint of the Google address used last, not the address), `run.json` (the accounts approved for this run, as fingerprints, with their credits; it counts for 24 hours), `learning.txt` (on or off), and `ledger.jsonl` only when learning is on. When you ask for improvements, also the skill's own files and `MISTAKES.md`. Claude may correct `flow-page.json` when Flow renames a button.
 - **Keeps on the Flow page:** the page's path and short trouble notes, in that tab's `sessionStorage`, until the tab closes. When animating, also the credits spent in that tab.
 - **Never deletes your files.** A replaced picture moves to `flow/results/old/`.
 
@@ -27,7 +27,8 @@ There is no installer, background process, scheduled job or hook.
 - It does not read cookies, passwords or saved sign-ins (tested). You sign in yourself.
 - **Stops:** `__flow.attached`, which the steps run right before every order, refuses when the page shows a robot check, a warning or a cost, or when the page check has not passed (tested in `check_tools.py`). An agent that skips the steps could still click Start, so this is a guard, not a lock.
 - **Credits:** pictures stop at any cost. Animating a still does cost credits: `__flow.video` needs a limit for the run, and `__flow.framed`, run right before each video, refuses a higher price or spending past that limit, also after a reload (tested in `check_video.py`). It uses credits the account has and never buys any.
-- It reads the Google address shown on the Flow page, to notice a wrong account, and asks which account to use before each run.
+- It reads the Google address, credits and reset date shown on the Flow page (`__flow.balance` opens and closes Flow's own account panel), to notice a wrong or empty account, and asks which account to use before each run.
+- **Switching accounts:** only to one the user approved for this run; `flow.py account --switch` refuses any other (tested in `check_account.py`). Claude clicks it in Google's own account list. It never types a password and never signs an account out. An agent that skips the steps could still click another account, so this is a guard, not a lock.
 - It never commits by itself, and never pushes (tested). `flow.py apply` makes one local commit in the skill's folder, when you ask for improvements.
 
 ## Parts that deserve a closer look

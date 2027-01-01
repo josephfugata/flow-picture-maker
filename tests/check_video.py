@@ -13,6 +13,7 @@ PAGE='''<meta charset=utf-8><body><button id=s>Start</button><button id=e>End</b
 <button role=radio aria-checked=true>crop_free Frames</button><button role=radio aria-checked=false>16:9</button><button role=radio aria-checked=true>crop_9_16 9:16</button><button role=radio aria-checked=true>720p</button>
 <button role=radio aria-checked=true>x1</button><button aria-label="Select model family">Omni 1.2 Flash arrow</button><p>Length <b>3 Sec</b></p><p id=c>Generating will use 9 credits</p>
 <div role=group aria-label="A runner"><img alt="Generated video thumbnail" src="data:,"></div>
+<button aria-label="Account details" onclick="d.hidden=false">me</button><div id=d role=dialog aria-label="Account settings" hidden><button aria-label="Close account panel" onclick="d.hidden=true">close</button><p>me@example.com</p><p id=n>1,031 Google Flow credits</p><p>Resets Jan 3 at 8:42 AM</p></div>
 <script>s.onclick=()=>{const o=document.createElement('div');o.setAttribute('role','option');o.innerText='hero-start.png';o.onclick=()=>{o.remove();const i=new Image(20,20);i.alt='Ingredient image';s.replaceWith(i)};document.body.append(o)}</script></body>'''
 with sync_playwright() as p:
     found=sorted(glob.glob(str(pathlib.Path.home()/'Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell')))
@@ -22,15 +23,23 @@ with sync_playwright() as p:
         def ev(js):
             try: return pg.evaluate(js)
             except Exception as e: return str(e)
-        def fresh(change=''): pg.goto('https://flow.test/'); pg.evaluate('sessionStorage.clear()'); pg.evaluate(tools); change and pg.evaluate(change)
+        def fresh(change='',balance=True): pg.goto('https://flow.test/'); pg.evaluate('sessionStorage.clear()'); pg.evaluate(tools); change and pg.evaluate(change); return ev('__flow.balance()') if balance else ''
         fresh(); got=ev('__flow.framed()'); say('run __flow.video first' in got,'nothing is sent before the check',got)
         got=ev('__flow.video()'); say('how many credits the user allows' in got,'a spending limit is needed',got); got=ev('__flow.video({credits:5})'); say('costs 9 credits' in got,'too dear for the limit',got)
         got=ev('__flow.video({credits:18})'); say(got=='VIDEO OK: 9 credits each, 2 allowed in this run','settings as learned',got); got=ev('__flow.framed()'); say('0 frames are' in got,'no start frame yet',got)
         got=ev('__flow.attached(0)'); say('video settings' in got,'a picture order is refused on video settings',got)
         got=ev("__flow.frame('hero-start')"); say(got.startswith('attached: 1'),'start frame by name',got); got=ev('__flow.framed()'); say('9 of 18 used' in got,'first video',got)
         ev('__flow.framed()'); got=ev('__flow.framed()'); say('pass the 18 credits' in got,'the third is over the limit',got); got=ev('__flow.video({credits:18})'); say('18 of the allowed 18' in got,'and a new check does not reset it',got)
-        pg.reload(); pg.evaluate(tools); got=ev('__flow.video({credits:18})'); say('18 of the allowed 18' in got,'nor does a reload',got)
+        pg.reload(); pg.evaluate(tools); ev('__flow.balance()'); got=ev('__flow.video({credits:18})'); say('18 of the allowed 18' in got,'nor does a reload',got)
         fresh("c.innerText='Generating will use 0 credits'"); ev('__flow.video({credits:1})'); ev("__flow.frame('hero')"); got=ev('__flow.framed()'); say('framed' in got and '0 credits' in got,'a free video is fine',got)
+        # the balance of the open account
+        got=fresh(); say(got=='BALANCE: me@example.com has 1031 credits, resets Jan 3 at 8:42 AM','address, credits and reset date are read',got); say(pg.evaluate('d.hidden'),'and the panel is closed again')
+        fresh('',False); got=ev('__flow.video({credits:18})'); say('read the credits of this account first' in got,'no video before the balance is read',got)
+        fresh("n.innerText='4 Google Flow credits'"); got=ev('__flow.video({credits:18})'); say('OUT OF CREDITS: this account has 4' in got,'an account with too few credits',got)
+        fresh("n.innerText='0 Google Flow credits'"); got=ev('__flow.video({credits:18})'); say('has 0 left' in got,'an empty account',got)
+        fresh("n.innerText='10 Google Flow credits'"); got=ev('__flow.video({credits:90})'); say('1 allowed in this run' in got,'the balance is a limit too',got); ev("__flow.frame('hero')"); ev('__flow.framed()'); got=ev('__flow.framed()'); say('OUT OF CREDITS: this account has 1 left' in got,'it runs out midway',got)
+        fresh("n.innerText='Something new'",False); got=ev('__flow.balance()'); say('no credit line' in got and 'read the credits' in ev('__flow.video({credits:18})'),'a changed panel is not a zero',got)
+        fresh("document.querySelector('[aria-label=\"Account details\"]').remove()",False); got=ev('__flow.balance()'); say('open any project first' in got,'the home page has no panel',got)
         for name,change,want in (('longer video',"document.querySelector('b').innerText='8 Sec'",'length shows 8'),('several at once',"[...document.querySelectorAll('[role=radio]')].pop().setAttribute('aria-checked','false')",'"x1" is not selected'),
          ('other model',"document.querySelector('[aria-label=\"Select model family\"]').innerText='Veo 3.1'",'model shows "Veo'),('panel closed',"document.querySelectorAll('[role=radio]').forEach(e=>e.remove())",'Is the settings panel open')):
             fresh(change); got=ev('__flow.video({credits:18})'); say(got.startswith('VIDEO CHANGED') and want in got and 'run __flow.video first' in ev('__flow.framed()'),'refuses: '+name,got)

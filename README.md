@@ -75,6 +75,7 @@ Claude writes the orders in `flow/orders.json`, opens Flow, asks you to sign in 
 ## What it needs from you
 Say what you want, then leave it alone. Claude decides the small things, repairs what goes wrong, and tells you at the end what it chose.
 - **Sign in to Google once,** in Claude's own browser. It carries on by itself when you are in. It remembers which account you used, as a fingerprint and not the address, and it asks which account to use at the start of every run. To skip the question, name it: "use my work account".
+- **Name a backup account if you have one.** At the start it reads the credits, compares them with the whole job, and asks once: is this the right account, and which one may take over when the credits run out? It tests the backup while you are there, so a long job can finish without you. It never moves to an account you did not approve.
 - **Allow it once.** The first time, Claude Code asks if it may open `flow.google.com` and run `flow.py`. If you trust the skill, choose the option that remembers your answer. The skill never changes these permissions by itself.
 - **It stops for you only** at a robot check or warning, a credit cost for pictures, or Google's own terms questions.
 
@@ -107,6 +108,8 @@ Have your agent read [`SECURITY.md`](SECURITY.md) and compare it with the code. 
 uv run --no-project --with playwright --with pillow python tests/check_flow.py
 uv run --no-project --with playwright --with pillow python tests/check_upload.py
 uv run --no-project --with playwright --with pillow python tests/check_tools.py
+uv run --no-project --with playwright --with pillow python tests/check_video.py
+uv run --no-project --with playwright --with pillow python tests/check_account.py
 uv run --no-project --with playwright --with pillow python tests/check_learn.py
 uv run --no-project --with playwright --with pillow python tests/check_safe.py
 ```
