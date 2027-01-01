@@ -43,6 +43,15 @@ The strongest shot so far (Jan 1, 2027, passed on the first try, 3 seconds). The
 - The camera reaches the face, so a full mask matters even more here.
 - **Edit:** one speed curve without corners: quick out, slow motion on the biggest strike, a fast whip back that eases onto the first frame, about 2.3 seconds in all.
 
+### The helix: a frozen subject, a travelling camera, a changing world
+The strongest shot so far (Jan 1, 2027, passed on the first try, 3 seconds). The subject stays in the still's pose, so it also plays backwards cleanly. Fill in the brackets:
+> One continuous shot, no cuts, starting exactly on this picture. [Who, by clothes and body, and which side we see] is already [the frozen moment]. Time is almost stopped: [he] stays floating in the same place and the same pose. Only the camera travels. From the first frame it glides in one smooth helix, a corkscrew path: it circles around [him] to the [right] in a wide half circle while it steadily climbs and pulls back, always aimed at [him], [he] stays in the centre of the picture. Strong depth: [near things, far things] slide past behind [him]. As the camera circles, the world gradually changes around [him]: [the sky becomes ...], and [the place's own material] lifts in a huge ring of ribbons and pieces that winds up around [him] like a helix. The change is gradual and smooth, no flash, no sudden jump. Photorealistic, big film lighting. No text, no other people. Sound: [a rising rumble and the material's sound], no music, no voice.
+
+- **Change the world each time.** Seen working: lake, water ribbons, ember storm. Ideas, not tried yet: snow and ice shards under a green aurora; sand under a violet eclipse; leaves and soil under a golden storm; street dust and sparks under a red moon.
+- Expect about a quarter circle, hardly any pull-back, and a last 0.4 seconds that barely move: leave those out.
+- The camera reaches the face, so a full mask matters even more here.
+- **Edit:** one speed curve without corners: quick out, slow motion on the biggest strike, a fast whip back that eases onto the first frame, about 2.3 seconds in all.
+
 ## 3. Make it
 1. `flow.py start hero.jpg --size 9:16` writes `hero-start.png` in the exact video shape. Upload it (`SKILL.md`, "A reference from the user's computer").
 2. **Balance:** `await __flow.balance()`, after every page load; `__flow.video` refuses without it. Fewer credits than one video costs: follow "When credits run out" in `SKILL.md`.
