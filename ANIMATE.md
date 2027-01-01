@@ -31,6 +31,7 @@ In this order, 90 to 150 words, plain words:
 
 - **Name clothes, never a character or a real person.** "A fictional runner in a full red bodysuit and full head mask" passed where "red-suited speedster" and "violent speed" were blocked as "may include a prominent person". Two blocked tries on Jan 1, 2027 were not charged; read the balance to be sure.
 - **The face decides more than the words.** The same shot was blocked with a bare-faced hero and with a closed suit of armour, and passed with a full cloth mask. When the subject can be chosen, choose one with a full mask or seen from behind. Blocked twice: change the still, not the wording again.
+- **Describe every big thing where the still already has it,** or the video moves it on its second frame. "A mat falls from above" sent a mat that was already on his back up into the sky. What kept it in place, twice out of two (Jan 1, 2027): "is **already** leaning just above him: its high end goes out at the left edge, its low end at the right edge", "in the first moments it stays at exactly this place, size and angle", "it moves **only because** the hands push it", "nothing drops in from the sky".
 - **A loop, or a clip that must return to the still:** leave Flow's End frame empty and play your copy backwards in the edit. The return is then exact and all the seconds go to the action. Choose an action that also looks good in reverse: water, dust, sparks and speed do; a finished flip or talking does not.
 
 ## 3. Make it
@@ -50,12 +51,12 @@ In this order, 90 to 150 words, plain words:
 4. `flow.py clip <folder>/hero.mp4 --from <file 1> <file 2>`. It refuses a missing or damaged part.
 
 ## 5. Look before you use it
-Make a sheet of 8 frames a second (`ffmpeg -i hero.mp4 -vf "fps=8,scale=150:-1,tile=12x2" -frames:v 1 sheet.png`) and check: the first frame is the still; frames 2 to 6 go on from it (something big can change place at once: hide that jump inside a fast zoom, or start the cut later); the side, clothes, hands and number of people hold; the action is there and early; the subject grew; nothing froze at the end.
+Make a sheet of 8 frames a second (`ffmpeg -i hero.mp4 -vf "fps=8,scale=150:-1,tile=12x2" -frames:v 1 sheet.png`) and check: the first frame is the still; frames 2 to 6 go on from it (something big can change place at once: that video is unusable, a zoom does not hide it; fix the words as in section 2); the side, clothes, hands and number of people hold; the action is there and early; the subject grew; nothing froze at the end.
 **One redo at most,** and only after changing the words that caused the fault. Still off: use the best part, or the still.
 
 ## 6. Direct it again in the edit
 The video is raw footage, not the finished shot.
-- **Cut in on the matching pose** and out on the same frame, so both cuts disappear.
+- **Cut in on the matching pose** and out on the same frame, so both cuts disappear. Measure it: big things in the video's first and last frame within about 5 pixels of the real frame.
 - **Speed ramp:** fast into the action, normal speed on the hit, fast out. Never slower than the footage allows (24 frames a second played slower stutters).
 - **Hit:** a small punch-in and a short shake on the frame of the impact, with its sound on that same frame. One or two per shot, or none of them count.
 - **Push:** a slow extra zoom toward the peak, up to about 10%, when the camera in the video stayed too far away.
