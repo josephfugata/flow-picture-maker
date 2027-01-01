@@ -45,7 +45,7 @@ The strongest shot so far (Jan 1, 2027, passed on the first try, 3 seconds). The
 
 ## 3. Make it
 1. `flow.py start hero.jpg --size 9:16` writes `hero-start.png` in the exact video shape. Upload it (`SKILL.md`, "A reference from the user's computer").
-2. **Balance:** `await __flow.balance()`, after every page load; `__flow.video` refuses without it. Fewer credits than one video costs: follow "When credits run out" in `SKILL.md`.
+2. **Balance:** `await __flow.balance()`, after every page load; `__flow.video` refuses without it. Fewer credits than one video costs: follow [ACCOUNTS.md](ACCOUNTS.md).
 3. Click "Settings trigger" and choose Video, **Frames** (not Ingredients), the shape, Omni 1.2 Flash, 720p, the Length slider at 3 Sec, and x1. They stay chosen for the next video.
 4. **With the panel open:** `await __flow.video({size:'9:16',seconds:3,credits:18})`. `credits` is the most this run may spend, over all its accounts: what the user allowed. No figure from the user: one video and one redo, times the videos asked for. The balance of the open account is a second limit that the tool keeps by itself.
    - `VIDEO OK`: press Escape. `VIDEO CHANGED`: select what it names and run it again. `FLOW STOP`: send nothing.

@@ -38,6 +38,7 @@ with sync_playwright() as p:
         fresh("n.innerText='4 Google Flow credits'"); got=ev('__flow.video({credits:18})'); say('OUT OF CREDITS: this account has 4' in got,'an account with too few credits',got)
         fresh("n.innerText='0 Google Flow credits'"); got=ev('__flow.video({credits:18})'); say('has 0 left' in got,'an empty account',got)
         fresh("n.innerText='10 Google Flow credits'"); got=ev('__flow.video({credits:90})'); say('1 allowed in this run' in got,'the balance is a limit too',got); ev("__flow.frame('hero')"); ev('__flow.framed()'); got=ev('__flow.framed()'); say('OUT OF CREDITS: this account has 1 left' in got,'it runs out midway',got)
+        got=fresh("n.nextElementSibling.innerText='Credits refresh daily at 1:29 PM'"); say(got.endswith('resets daily at 1:29 PM'),'a free account refreshes daily',got)
         fresh("n.innerText='Something new'",False); got=ev('__flow.balance()'); say('no credit line' in got and 'read the credits' in ev('__flow.video({credits:18})'),'a changed panel is not a zero',got)
         fresh("document.querySelector('[aria-label=\"Account details\"]').remove()",False); got=ev('__flow.balance()'); say('open any project first' in got,'the home page has no panel',got)
         for name,change,want in (('longer video',"document.querySelector('b').innerText='8 Sec'",'length shows 8'),('several at once',"[...document.querySelectorAll('[role=radio]')].pop().setAttribute('aria-checked','false')",'"x1" is not selected'),

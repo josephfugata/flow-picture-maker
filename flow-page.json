@@ -20,7 +20,7 @@
   "panel": "Account settings",
   "close": "Close account panel",
   "credits": "([\\d,.]+)\\s+Google Flow credits?",
-  "resets": "Resets ([^\\n]+)"
+  "resets": "(?:Resets|Credits refresh) ([^\\n]+)"
  },
  "video": {
   "checked": "Fri Jan 1, 2027",

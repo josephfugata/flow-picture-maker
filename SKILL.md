@@ -38,25 +38,14 @@ Once this is running, the user should not be needed. Ask nothing you can decide,
 2. **The right Google account, with enough credits. Do this first, before the long work,** so the user can answer and leave. In a bigger job (a batch of videos, a run while the user is away) do it at the very start of that job, before research or editing.
    1. Work out what the WHOLE job needs: pictures 0, each video its price times two (one redo). Nothing known yet: 18 per video of 3 seconds.
    2. Open any project (none: make one), run the script from `flow.py tools`, then `await __flow.balance()`. It answers with the address, the credits and the reset date, and spends nothing. Then `flow.py account "<that address>" --credits N --need N --resets "..."`.
-   3. **Always ask, once per run, in ONE question,** and wait: which account to use, and which one may take over if its credits run out. Show the address, its credits, what the job needs and the reset date. Offer: this account; this account plus a backup; another account. Name the others from Google's account list (see "Switch accounts"). `NOT ENOUGH CREDITS`: say so first and recommend the switch or a backup. `SAME` and `ENOUGH` are not an answer.
+   3. **Always ask, once per run, in ONE question,** and wait: which account to use, and which one may take over if its credits run out. Show the address, its credits, what the job needs and the reset date. Offer: this account; this account plus a backup; another account. Name the others from Google's account list ([ACCOUNTS.md](ACCOUNTS.md)). `NOT ENOUGH CREDITS`: say so first and recommend the switch or a backup. `SAME` and `ENOUGH` are not an answer.
       Don't ask again only when the user named the account in this request, or the project's own rules name it, and its credits are enough. Then say which one you are using. Named, but not enough: ask.
    4. Record the answer: the main account with `--use --credits N --need N`.
    5. **Test each backup now, while the user is here:** switch to it, `__flow.balance()`, and for a job with videos also choose the video settings and run `__flow.video` (it sends nothing, and shows whether that account has the model). Signed out, or Flow shows terms: the user does that now. Then `flow.py account "<address>" --backup --credits N`, and switch back to the main account. It adds the accounts up and says whether the whole job fits.
 3. **A sign-in page:** show the pane, say in one line which account to sign in to, and never type for them. Then keep looking every 30 seconds for up to 10 minutes and go on by yourself once they are in; they don't have to tell you. The browser keeps the sign-in, so this is normally once.
 4. Make a new project. Leave the user's other projects alone.
 
-### Switch accounts
-1. Nothing may be `NOT DONE YET`, and everything made so far is collected: another account cannot open this project.
-2. Open `https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fflow.google.com%2F`. `find` "@" lists the accounts.
-3. Click the one the user named, comparing every letter. One marked "Signed out" needs the user's password: show the pane and ask. Never sign out or remove an account, and never pick one the user did not name.
-4. Open or make a project there, run the tools script and `await __flow.balance()`: the address must be the one you wanted. Upload the references and start frames again, and do step 3 again: the settings belong to the account.
-
-### When credits run out
-`FLOW STOP: OUT OF CREDITS`, a cost above the balance, or Flow's own message that the credits or the limit for now are used up. Run `__flow.balance()` once to be sure: a refused video may have been given back. Then:
-- **A backup was approved in this run:** switch to it without asking, and run `flow.py account "<address>" --switch --credits N --need <one video>`. `APPROVED`: go on where you stopped. Say it in the last message.
-- **None approved, and the user is here:** ask one question: "<address> has N credits, one video costs N, they reset <date>. Is this the right account?" Offer the other accounts, waiting for the reset, or going on without the videos.
-- **None approved, and the user is away:** open no question, because it would stop the whole job. Finish everything that costs no credits, use what the project says for a missing video (such as the still), and put the question in the last message with what is waiting for it.
-Never buy credits, upgrade or start a trial to get past this.
+**Switching accounts, or credits run out midway** (`OUT OF CREDITS`, or Flow says a limit is used up): follow [ACCOUNTS.md](ACCOUNTS.md). Only an account approved in this run may take over, and never buy credits.
 
 ## 3. Settings and page check
 1. Run the script printed by `flow.py tools` with `javascript_tool`, once. It answers `FLOW TOOLS READY` and makes the short commands below work until the page is reloaded.
